@@ -6,6 +6,8 @@ Related: [decision register](NOV-PUBLIC-LEGAL-01-s0-decision-register-2026-11-24
 
 > **Later transition (2026-11-25):** S1-A has since been implemented, accepted and pushed — see §14. The sections below keep their original meaning; their "not yet committed", "S1 is the next technical slice" and "unauthorized" wording about S1-A is historical.
 
+> **Later progress (2026-12-08):** ORG-RKN-01 statements in §8 are partly superseded — see §15.
+
 No external legal or technical verification was performed. Legal references below are **supplied references, not a fresh legal opinion**; nothing here says any document, process or architecture is legally sufficient, approved, compliant or deployable.
 
 ## 1. Evidence legend
@@ -194,3 +196,13 @@ No S1–S9 work; no command, test, Git write, database/VPS access or Sources ref
 | Project Sources not refreshed (§2) | Set for `b89dd39a` promoted (owner-confirmed); now **stale**; refresh pending |
 
 **Next:** independent review → owner-run guarded documentation commit and push → verified five-file Sources refresh (§12) → owner confirmation → new chat → legal-document approval/readiness review → separate S1-B authorization only after prerequisites. The §6 runtime mapping remains **not authorized**. §11 blockers are unchanged; production **NOT DEPLOYED / NO-GO**.
+
+## 15. Status transition 2026-12-08 — ORG-RKN-01 (documentation only)
+
+§8 is not rewritten. Evidence (`OWNER_PROVIDED` / `CHAT_REVIEWED`) and statuses: [ORG-RKN-01 progress checkpoint 2026-12-08](ORG-RKN-01-progress-checkpoint-2026-12-08.md).
+
+| Earlier statement (§8) | Current state |
+|---|---|
+| No notification submitted, no notification data drafted | Amendment notification transmitted electronically; printable version prepared; signature, dispatch, delivery and registry acceptance pending / unverified |
+| Appointment not confirmed | Still **not confirmed**; draft order prepared; general director named in the submitted notification |
+| RKN-02, R-LG3 and the amendment task open | Still **OPEN**; ORG-RKN-01 **in progress** |

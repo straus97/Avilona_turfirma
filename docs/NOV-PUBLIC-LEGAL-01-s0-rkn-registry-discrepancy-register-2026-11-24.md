@@ -4,6 +4,8 @@
 
 Evidence labels are defined in the decision register §1. Every registry fact below is `OWNER_PROVIDED_EVIDENCE`: the registration is confirmed by the owner's evidence, but the **current accuracy** of the entry is **not** confirmed and the full entry text has not been seen (FQ-1). Scans or extracts of registry documents are kept **outside** the repository.
 
+> **Update 2026-12-08:** later progress and current statuses are in §7 and the [ORG-RKN-01 progress checkpoint 2026-12-08](ORG-RKN-01-progress-checkpoint-2026-12-08.md). §1–§6 are kept as written at the time.
+
 ## 1. Owner-provided registry facts
 
 | Item | Value |
@@ -76,3 +78,14 @@ Each row is a **candidate discrepancy** between the reported entry and the proje
 ## 6. Related existing items (unchanged)
 
 R-V5 and R-L1 stay OPEN; G7 (legal-PDF part) stays OPEN; production remains NOT DEPLOYED / NO-GO; BK-4A remains blocked and paused.
+
+## 7. Update 2026-12-08 — amendment notification transmitted electronically
+
+Documentation only; `OWNER_PROVIDED` / `CHAT_REVIEWED`, not independently verified. Full record, prerequisite states P-1…P-9 and unresolved facts: [ORG-RKN-01 progress checkpoint 2026-12-08](ORG-RKN-01-progress-checkpoint-2026-12-08.md).
+
+- Supersedes, for later events only: "no notification is submitted or drafted" (header, §4 "Out of scope here") and "not started" (P-9). Those described S0.
+- An amendment notification was **transmitted electronically**; a printable version is prepared. Signature, dispatch, delivery and registry acceptance are **pending / unverified**.
+- **ORG-RKN-01: OPEN / IN PROGRESS. RKN-02: OPEN.** NF-04: general director named in the submitted notification, formal appointment **not confirmed**. NF-05: draft order only; executed order `UNVERIFIED`. NF-06: unchanged as a decision record.
+- Submitted declarations (`CHAT_REVIEWED_PORTAL_PDF`; checkpoint §2A), not verified facts: one Selectel-associated database location (accounting database not listed separately); no cross-border transfer; SKZI classes and serial numbers being clarified. RKN-06 and RKN-07 stay **OPEN**.
+- No discrepancy row in §3 closes: the registry entry is not verified as updated.
+- Prerequisites other than P-2 are **not** recorded as closed, although P-9 planned them first.

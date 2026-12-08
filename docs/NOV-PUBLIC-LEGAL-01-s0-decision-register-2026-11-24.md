@@ -148,3 +148,16 @@ Documentation only. §8 is kept as historical; its "not authorized" wording is s
 |---|---|---|
 | DR-08 | S1-A implements a technical record shape, `rev-NNNN` version IDs, approval-reference and activation rules in a validator. No registry or archive exists. The code decides nothing about approval authority, actual approval references, effective-date meaning, approved texts or master-document handling, and its label form is not an owner decision | **OPEN** |
 | DR-09 | No new evidence about earlier acceptances. S1-A reads no historical data and resolves no historical hash | **Partially evidenced; not globally closed** |
+
+## 10. Update 2026-12-08 — ORG-RKN-01 progress
+
+Documentation only; `OWNER_PROVIDED` / `CHAT_REVIEWED`. Earlier rows are not rewritten. Details: [ORG-RKN-01 progress checkpoint 2026-12-08](ORG-RKN-01-progress-checkpoint-2026-12-08.md).
+
+| ID | Clarification | Status |
+|---|---|---|
+| NF-04 | General director named as responsible person in the electronically transmitted amendment notification | Formal appointment **NOT CONFIRMED** |
+| NF-05 / FQ-10 | Draft appointment order prepared; execution, number and signing date unconfirmed | `UNVERIFIED` |
+| NF-06 | Recommendation followed in the notification and draft; not an appointment | `RECOMMENDATION` |
+| DR-11 | Work in progress; task owner, target date and counsel involvement not recorded | **OPEN** |
+| DR-17 | Appointment not completed | **OPEN** |
+| FQ-1 / FQ-3 | Registry entry not verified; storage facts only partly informed | `UNVERIFIED` |
