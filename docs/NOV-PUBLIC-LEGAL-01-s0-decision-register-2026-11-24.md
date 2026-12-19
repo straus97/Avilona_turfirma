@@ -161,3 +161,16 @@ Documentation only; `OWNER_PROVIDED` / `CHAT_REVIEWED`. Earlier rows are not rew
 | DR-11 | Work in progress; task owner, target date and counsel involvement not recorded | **OPEN** |
 | DR-17 | Appointment not completed | **OPEN** |
 | FQ-1 / FQ-3 | Registry entry not verified; storage facts only partly informed | `UNVERIFIED` |
+
+## 11. Update 2026-12-20 — B1a closure and appointment-order evidence
+
+Documentation only. Earlier rows are not rewritten and no ID changes. Records: [B1a closure](NOV-PUBLIC-LEGAL-01-b1a-closure-2026-12-19.md) · [ORG-RKN-01 progress checkpoint 2026-12-20](ORG-RKN-01-progress-checkpoint-2026-12-20.md).
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | B1a added a technical PREPARED registry state (`b27157ac`). It decides nothing about approval authority, approval references, effective-date meaning, approved texts or master-document handling | **OPEN** |
+| NF-04 | General director assigned as responsible person, per the reviewed scan of Order No. 03 dated 2026-12-17 (`CHAT_REVIEWED_SIGNED_ORDER_SCAN`) | Signing date and signature authenticity **not independently verified**; no retroactive effect claimed |
+| NF-05 / FQ-10 | A signed scan of the appointment order was reviewed; the original was not examined | Evidence recorded, partly verified |
+| NF-06 | The recommendation matches the order shown in the scan | Kept as historical recommendation |
+| DR-11 | Owner reports the notification sent; delivery, acceptance and registry update unverified | **OPEN** |
+| DR-17 | Order evidence recorded; this record does not decide closure | **OPEN** |

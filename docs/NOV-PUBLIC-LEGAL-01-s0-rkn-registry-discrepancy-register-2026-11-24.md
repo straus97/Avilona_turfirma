@@ -4,7 +4,7 @@
 
 Evidence labels are defined in the decision register §1. Every registry fact below is `OWNER_PROVIDED_EVIDENCE`: the registration is confirmed by the owner's evidence, but the **current accuracy** of the entry is **not** confirmed and the full entry text has not been seen (FQ-1). Scans or extracts of registry documents are kept **outside** the repository.
 
-> **Update 2026-12-08:** later progress and current statuses are in §7 and the [ORG-RKN-01 progress checkpoint 2026-12-08](ORG-RKN-01-progress-checkpoint-2026-12-08.md). §1–§6 are kept as written at the time.
+> **Update 2026-12-08:** later progress and current statuses are in §7 and the [ORG-RKN-01 progress checkpoint 2026-12-08](ORG-RKN-01-progress-checkpoint-2026-12-08.md). §1–§6 are kept as written at the time. **Update 2026-12-20:** see §8 and the [ORG-RKN-01 progress checkpoint 2026-12-20](ORG-RKN-01-progress-checkpoint-2026-12-20.md).
 
 ## 1. Owner-provided registry facts
 
@@ -89,3 +89,12 @@ Documentation only; `OWNER_PROVIDED` / `CHAT_REVIEWED`, not independently verifi
 - Submitted declarations (`CHAT_REVIEWED_PORTAL_PDF`; checkpoint §2A), not verified facts: one Selectel-associated database location (accounting database not listed separately); no cross-border transfer; SKZI classes and serial numbers being clarified. RKN-06 and RKN-07 stay **OPEN**.
 - No discrepancy row in §3 closes: the registry entry is not verified as updated.
 - Prerequisites other than P-2 are **not** recorded as closed, although P-9 planned them first.
+
+## 8. Update 2026-12-20 — notification reported sent; appointment order scan reviewed
+
+Documentation only; not independently verified. §1–§7 are not rewritten. Full record: [ORG-RKN-01 progress checkpoint 2026-12-20](ORG-RKN-01-progress-checkpoint-2026-12-20.md).
+
+- The owner reports the notification **has been sent**. Delivery, acceptance and the registry update are **not verified**.
+- A signed scan of Order No. 03 dated 2026-12-17 assigns the general director of LLC Avilona as responsible for organizing personal data processing (`CHAT_REVIEWED_SIGNED_ORDER_SCAN`). Actual signing date and signature authenticity are **not verified**; no retroactive effect is claimed. This supersedes, for later events only, "draft order only" in §7.
+- **RKN-02 stays OPEN:** the registry entry is not verified as changed. No §3 row closes.
+- P-3 has new evidence but is not marked closed here. **ORG-RKN-01: OPEN / IN PROGRESS.**
