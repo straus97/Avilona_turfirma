@@ -21,6 +21,15 @@
  * It never reads the working tree, never parses PDF contents (legal wording is not validated) and writes
  * nothing.
  *
+ * Two separate, explicitly named entry points (S1-B / B1a), with no shared permissive switch:
+ * - checkTar() / verify(): the ACTIVE state, via LegalRegistry::parse(). Its API and result are unchanged, and
+ *   a prepared registry (no activations) is rejected by the registry validator.
+ * - checkPreparedTar() / verifyPrepared(): the PREPARED state, via LegalRegistry::parsePrepared(). It performs
+ *   the same inventory, size, hash, fragment and public-PDF checks against the one locked rev-0001 of every
+ *   document, never calls currentVersion() and returns an explicit state of PREPARED with releasable=false.
+ *   It is offline integrity evidence for a not-yet-activated archive, not release authorization, not legal
+ *   approval and not a statement that anything is current or active.
+ *
  * Paths are judged by ReleaseTarReader's shared rules: the reader rejects unsafe and case-colliding names
  * before they reach this class, and anything that merely aliases the archive root is reported as unexpected.
  */
@@ -51,6 +60,8 @@ final class LegalPackageCheck
     /** PDFs seen under public/documents/ (five are expected). */
     public const MAX_PUBLIC_PDFS = 64;
     public const PUBLIC_DOCUMENTS = 'public/documents/';
+    /** Result state of the prepared verification; it is never a release or activation state. */
+    public const STATE_PREPARED = 'PREPARED';
 
     private ?string $registryRaw = null;
     /** @var array<string, array{size: int, sha256: string}> archive-relative path => pin */
@@ -74,13 +85,33 @@ final class LegalPackageCheck
     public static function checkTar(string $tarFile, ?string $prefix): array
     {
         $check = new self();
-        $result = ReleaseTarReader::read($tarFile, [
+        $result = self::readInto($check, $tarFile, $prefix);
+
+        return $check->verify() + ['archive_sha256' => $result['archive_sha256']];
+    }
+
+    /**
+     * PREPARED-state counterpart of checkTar(): a separate entry point, not a mode of the active one.
+     *
+     * @return array{state: string, releasable: bool, registry_sha256: string, prepared_versions: array<string, string>,
+     *     artifacts: int, public_files: int, archive_sha256: string}
+     */
+    public static function checkPreparedTar(string $tarFile, ?string $prefix): array
+    {
+        $check = new self();
+        $result = self::readInto($check, $tarFile, $prefix);
+
+        return $check->verifyPrepared() + ['archive_sha256' => $result['archive_sha256']];
+    }
+
+    /** @return array{archive_sha256: string} */
+    private static function readInto(self $check, string $tarFile, ?string $prefix): array
+    {
+        return ReleaseTarReader::read($tarFile, [
             'prefix' => $prefix,
             'want_content' => [$check, 'wantsContent'],
             'visit' => [$check, 'visit'],
         ]);
-
-        return $check->verify() + ['archive_sha256' => $result['archive_sha256']];
     }
 
     /** Content is needed only for the registry and fragments; artifacts are verified by streamed hashes. */
@@ -137,19 +168,13 @@ final class LegalPackageCheck
         }
     }
 
-    /** Verify the collected evidence. Call only after ReleaseTarReader::read() returned (archive complete). */
+    /**
+     * Verify the collected evidence of an ACTIVE archive. Call only after ReleaseTarReader::read() returned
+     * (archive complete). A prepared registry is rejected by LegalRegistry::parse().
+     */
     public function verify(): array
     {
-        if ($this->unexpected !== []) {
-            throw new LegalArchiveException('package_inventory_unexpected', self::sample($this->unexpected));
-        }
-        if (! isset($this->archiveFiles[LegalRegistry::REGISTRY_FILE])) {
-            throw new LegalArchiveException('package_registry_missing', LegalRegistry::ARCHIVE_ROOT . '/' . LegalRegistry::REGISTRY_FILE);
-        }
-        if ($this->registryRaw === null) {
-            throw new LegalArchiveException('package_registry_missing', 'registry content was not delivered (oversize)');
-        }
-        $registry = LegalRegistry::parse($this->registryRaw);
+        $registry = LegalRegistry::parse($this->registryBytes());
 
         $this->verifyInventory($registry);
         $this->verifyArtifacts($registry);
@@ -166,6 +191,52 @@ final class LegalPackageCheck
             'artifacts' => count($registry->artifacts()),
             'public_files' => count($registry->publicFiles()),
         ];
+    }
+
+    /**
+     * Verify the collected evidence of a PREPARED archive (same completeness rule as verify()). Active and
+     * mixed-state registries are rejected by LegalRegistry::parsePrepared(). Nothing here is "current".
+     *
+     * @return array{state: string, releasable: bool, registry_sha256: string, prepared_versions: array<string, string>,
+     *     artifacts: int, public_files: int}
+     */
+    public function verifyPrepared(): array
+    {
+        $registry = LegalRegistry::parsePrepared($this->registryBytes());
+
+        $this->verifyInventory($registry);
+        $this->verifyArtifacts($registry);
+        $this->verifyPublicFiles($registry);
+
+        $prepared = [];
+        foreach ($registry->documentKeys() as $key) {
+            $prepared[$key] = $registry->versions($key)[0]['version_id'];
+        }
+
+        return [
+            'state' => self::STATE_PREPARED,
+            'releasable' => false,
+            'registry_sha256' => $registry->sha256(),
+            'prepared_versions' => $prepared,
+            'artifacts' => count($registry->artifacts()),
+            'public_files' => count($registry->publicFiles()),
+        ];
+    }
+
+    /** Registry bytes after the checks both states share. */
+    private function registryBytes(): string
+    {
+        if ($this->unexpected !== []) {
+            throw new LegalArchiveException('package_inventory_unexpected', self::sample($this->unexpected));
+        }
+        if (! isset($this->archiveFiles[LegalRegistry::REGISTRY_FILE])) {
+            throw new LegalArchiveException('package_registry_missing', LegalRegistry::ARCHIVE_ROOT . '/' . LegalRegistry::REGISTRY_FILE);
+        }
+        if ($this->registryRaw === null) {
+            throw new LegalArchiveException('package_registry_missing', 'registry content was not delivered (oversize)');
+        }
+
+        return $this->registryRaw;
     }
 
     private function verifyInventory(LegalRegistry $registry): void
@@ -231,10 +302,11 @@ final class LegalPackageCheck
             throw new LegalArchiveException('package_public_unexpected', self::sample($unexpected));
         }
         foreach ($expected as $path => $key) {
-            $current = $registry->currentVersion($key);
+            // Prepared registries have no current version: the single archived version is the reference.
+            $reference = $registry->isPrepared() ? $registry->versions($key)[0] : $registry->currentVersion($key);
             $observed = $this->publicPdfs[$path];
-            if ($observed['size'] !== $current['bytes'] || ! hash_equals($current['sha256'], $observed['sha256'])) {
-                throw new LegalArchiveException('package_public_mismatch', "$path differs from $key/" . $current['version_id']);
+            if ($observed['size'] !== $reference['bytes'] || ! hash_equals($reference['sha256'], $observed['sha256'])) {
+                throw new LegalArchiveException('package_public_mismatch', "$path differs from $key/" . $reference['version_id']);
             }
         }
     }

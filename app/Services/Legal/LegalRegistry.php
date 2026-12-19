@@ -21,6 +21,15 @@ use JsonException;
  *   SHA-256 and byte size; current version = last activation; supersession is derived; restrictions forbid
  *   a version from being current; the current consent version links the current version of every target.
  *
+ * Two explicit entry points share one canonical validator (S1-B / B1a):
+ * - parse(): the ACTIVE state described above. Every document has at least one activation, so a current version
+ *   exists. A registry without activations is rejected here, as before.
+ * - parsePrepared(): the PREPARED state — a technical representation of locked, structurally referenced but
+ *   inactive documents. Exactly one version (rev-0001) per document, no activation and no restriction for ANY
+ *   document, hence no current version: currentVersion() throws and nothing is returned as a fallback. It is
+ *   neither a draft registry nor evidence of legal approval, and it grants no release authorization. Mixed
+ *   states are rejected by both entry points. Nothing in the application calls parsePrepared() yet.
+ *
  * Limits of proof: validation covers one registry only. It does not establish legal approval (a reference is
  * structure, not authority — DR-08 stays open), append-only history across revisions, or that the artifacts
  * exist; the legal package checker verifies artifacts. There is no registry writer and no runtime activation.
@@ -90,16 +99,39 @@ final class LegalRegistry
     private const SHA256_PATTERN = '/^[0-9a-f]{64}$/D';
     private const DATE_PATTERN = '/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D';
 
+    /** The one version a prepared registry may hold per document. */
+    public const PREPARED_VERSION = 'rev-0001';
+
     /**
+     * `current` is null only in the prepared state; the active state asserts a string for every document before
+     * the registry is returned (see build()).
+     *
      * @param array<string, array{surface: array<string, string>, versions: array<string, array<string, mixed>>,
-     *     activations: list<array<string, string>>, restricted: array<string, string>, current: string}> $documents
+     *     activations: list<array<string, string>>, restricted: array<string, string>, current: ?string}> $documents
      */
-    private function __construct(private readonly array $documents, private readonly string $sha256)
-    {
+    private function __construct(
+        private readonly array $documents,
+        private readonly string $sha256,
+        private readonly bool $prepared,
+    ) {
     }
 
-    /** Validate exact registry bytes. Throws LegalArchiveException with a `registry_*` reason. */
+    /** Validate exact registry bytes of the ACTIVE state. Throws LegalArchiveException with a `registry_*` reason. */
     public static function parse(string $raw): self
+    {
+        return self::build($raw, false);
+    }
+
+    /**
+     * Validate exact registry bytes of the PREPARED state (see the class comment). Active and mixed-state
+     * registries are rejected with `registry_not_prepared`. The result has no current version.
+     */
+    public static function parsePrepared(string $raw): self
+    {
+        return self::build($raw, true);
+    }
+
+    private static function build(string $raw, bool $prepared): self
     {
         self::assertCanonicalBytes($raw);
 
@@ -121,12 +153,18 @@ final class LegalRegistry
 
         $documents = [];
         foreach ($rawDocuments as $document) {
-            $documents[$document['key']] = self::validateDocument($document);
+            $documents[$document['key']] = self::validateDocument($document, $prepared);
+        }
+        // The nullable `current` of the prepared state must never leak into the active state.
+        foreach ($documents as $key => $document) {
+            if ($prepared !== ($document['current'] === null)) {
+                throw new LegalArchiveException('registry_activation', "$key: current-version state does not match the entry point");
+            }
         }
         self::assertLinks($documents);
         self::assertUniquePaths($documents);
 
-        return new self($documents, hash('sha256', $raw));
+        return new self($documents, hash('sha256', $raw), $prepared);
     }
 
     /** Archive-relative artifact path derived from key, version and content type. */
@@ -144,6 +182,12 @@ final class LegalRegistry
     public function sha256(): string
     {
         return $this->sha256;
+    }
+
+    /** True for a registry produced by parsePrepared(): locked versions, no activation, no current version. */
+    public function isPrepared(): bool
+    {
+        return $this->prepared;
     }
 
     /** @return list<string> */
@@ -175,10 +219,18 @@ final class LegalRegistry
         return $versions[$versionId];
     }
 
-    /** @return array<string, mixed> the version record named by the last activation */
+    /**
+     * @return array<string, mixed> the version record named by the last activation
+     * @throws LegalArchiveException `registry_prepared_no_current` on a prepared registry (nothing is active)
+     */
     public function currentVersion(string $key): array
     {
-        return $this->version($key, $this->document($key)['current']);
+        $current = $this->document($key)['current'];
+        if ($current === null) {
+            throw new LegalArchiveException('registry_prepared_no_current', "$key has no current version in the prepared state");
+        }
+
+        return $this->version($key, $current);
     }
 
     /** @return list<array<string, string>> */
@@ -298,12 +350,20 @@ final class LegalRegistry
         }
     }
 
-    /** @return array{surface: array, versions: array, activations: list, restricted: array, current: string} */
-    private static function validateDocument(array $document): array
+    /**
+     * `current` is a string in the active state and null only in the prepared state.
+     *
+     * @return array{surface: array, versions: array, activations: list, restricted: array, current: ?string}
+     */
+    private static function validateDocument(array $document, bool $prepared): array
     {
         $key = $document['key'];
         $surface = self::validateSurface($key, $document['surface']);
         $contentType = $surface['type'] === 'page' ? self::CONTENT_HTML : self::CONTENT_PDF;
+
+        if ($prepared && ($document['activations'] !== [] || $document['restrictions'] !== [])) {
+            throw new LegalArchiveException('registry_not_prepared', "$key carries activations or restrictions");
+        }
 
         $versions = [];
         $approvals = [];
@@ -313,6 +373,9 @@ final class LegalRegistry
         $rawVersions = self::listOf($document['versions'], "$key.versions", self::MAX_VERSIONS);
         if ($rawVersions === []) {
             throw new LegalArchiveException('registry_version_id', "$key has no versions");
+        }
+        if ($prepared && count($rawVersions) !== 1) {
+            throw new LegalArchiveException('registry_prepared_version', "$key must hold exactly one version, " . self::PREPARED_VERSION);
         }
         foreach ($rawVersions as $i => $version) {
             $version = self::fields($version, self::VERSION_FIELDS, "$key.versions[$i]");
@@ -347,6 +410,17 @@ final class LegalRegistry
             }
             $version['links'] = $links;
             $versions[$id] = $version;
+        }
+
+        if ($prepared) {
+            // Activations and restrictions were required to be empty above: there is no current version.
+            return [
+                'surface' => $surface,
+                'versions' => $versions,
+                'activations' => [],
+                'restricted' => [],
+                'current' => null,
+            ];
         }
 
         [$activations, $current, $activationReferences] = self::validateActivations($key, $document['activations'], $versions);
@@ -490,7 +564,9 @@ final class LegalRegistry
                     if (! is_string($link['version_id']) || ! isset($documents[$target]['versions'][$link['version_id']])) {
                         throw new LegalArchiveException('registry_links', "$key/$id.links[$i] names an unresolved version");
                     }
-                    if ($id === $document['current'] && $link['version_id'] !== $documents[$target]['current']) {
+                    // Prepared registries have no current version (null): only exact resolution applies there.
+                    if ($document['current'] !== null && $id === $document['current']
+                        && $link['version_id'] !== $documents[$target]['current']) {
                         throw new LegalArchiveException('registry_current_link', "$key/$id.links[$i] must link the current $target version");
                     }
                 }

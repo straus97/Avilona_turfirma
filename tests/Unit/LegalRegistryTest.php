@@ -474,7 +474,321 @@ class LegalRegistryTest extends TestCase
         $this->assertRegistryRejected('registry_fields', self::encode($pageAsFile), 'the consent document is a page');
     }
 
+    // ------------------------------------------------------------------------------------- prepared state (S1-B / B1a)
+
+    public function test_valid_complete_prepared_registry_is_accepted_without_a_current_version(): void
+    {
+        $raw = self::encode(self::prepared());
+        $registry = LegalRegistry::parsePrepared($raw);
+
+        $this->assertTrue($registry->isPrepared());
+        $this->assertSame(LegalRegistry::DOCUMENT_KEYS, $registry->documentKeys());
+        $this->assertSame(hash('sha256', $raw), $registry->sha256());
+        $this->assertCount(6, $registry->artifacts());
+        $this->assertCount(5, $registry->publicFiles());
+        $this->assertSame(['POLICY'], $registry->placeholders('inquiry-consent-text', 'rev-0001'));
+        $this->assertSame('rev-0001', $registry->linkTargets('inquiry-consent-text', 'rev-0001')['POLICY']['version_id']);
+        foreach ($registry->documentKeys() as $key) {
+            $this->assertSame([LegalRegistry::PREPARED_VERSION], array_column($registry->versions($key), 'version_id'), $key);
+            $this->assertSame([], $registry->activations($key), $key);
+            $this->assertFalse($registry->isRestricted($key, 'rev-0001'), $key);
+            $this->assertSame('rev-0001', $registry->version($key, 'rev-0001')['version_id']);
+            $this->assertTrue($registry->version($key, 'rev-0001')['locked']);
+        }
+    }
+
+    public function test_current_version_of_a_prepared_registry_throws_and_never_falls_back(): void
+    {
+        $registry = LegalRegistry::parsePrepared(self::encode(self::prepared()));
+
+        foreach (LegalRegistry::DOCUMENT_KEYS as $key) {
+            try {
+                $registry->currentVersion($key);
+                $this->fail("$key: a prepared registry must not report a current version");
+            } catch (LegalArchiveException $e) {
+                $this->assertSame('registry_prepared_no_current', $e->reason, $key);
+            }
+        }
+        try {
+            $registry->currentVersion('unknown-document');
+            $this->fail('an unknown document is still an unknown document');
+        } catch (LegalArchiveException $e) {
+            $this->assertSame('registry_documents', $e->reason);
+        }
+    }
+
+    public function test_active_parse_rejects_prepared_input_with_its_existing_reason(): void
+    {
+        $this->assertRegistryRejected('registry_activation', self::encode(self::prepared()), 'prepared registry');
+
+        $active = LegalRegistry::parse(self::encode(self::data()));
+        $this->assertFalse($active->isPrepared());
+        $this->assertSame('rev-0001', $active->currentVersion('personal-data-policy')['version_id']);
+    }
+
+    public function test_prepared_parse_rejects_active_and_mixed_state_registries(): void
+    {
+        $this->assertPreparedRejected('registry_not_prepared', self::encode(self::data()), 'fully active');
+
+        $firstActive = self::prepared();
+        $firstActive['documents'][0]['activations'] = [self::activation('rev-0001', 'SYN-ACT-CONSENT-1', '2027-01-15')];
+        $this->assertPreparedRejected('registry_not_prepared', self::encode($firstActive), 'first document active');
+        $this->assertRegistryRejected('registry_activation', self::encode($firstActive), 'active parse rejects the same mix');
+
+        $lastActive = self::prepared();
+        $lastActive['documents'][5]['activations'] = [self::activation('rev-0001', 'SYN-ACT-UA-1', '2027-01-15')];
+        $this->assertPreparedRejected('registry_not_prepared', self::encode($lastActive), 'last document active');
+        $this->assertRegistryRejected('registry_activation', self::encode($lastActive), 'active parse rejects the same mix');
+
+        $almostActive = self::data();
+        $almostActive['documents'][5]['activations'] = [];
+        $this->assertPreparedRejected('registry_not_prepared', self::encode($almostActive), 'one document without activation');
+        $this->assertRegistryRejected('registry_activation', self::encode($almostActive), 'active parse rejects it as well');
+
+        $restricted = self::prepared();
+        $restricted['documents'][2]['restrictions'] = [['version_id' => 'rev-0001', 'reference' => 'SYN-RES-SERVICES-1']];
+        $this->assertPreparedRejected('registry_not_prepared', self::encode($restricted), 'restriction without activation');
+    }
+
+    public function test_prepared_registry_requires_exactly_the_six_documents(): void
+    {
+        $missing = self::prepared();
+        array_pop($missing['documents']);
+        $this->assertPreparedRejected('registry_documents', self::encode($missing), 'missing document');
+
+        $extra = self::prepared();
+        $extra['documents'][] = $extra['documents'][5];
+        $this->assertPreparedRejected('registry_documents', self::encode($extra), 'unexpected duplicate document');
+
+        $unknown = self::prepared();
+        $unknown['documents'][5]['key'] = 'privacy-notice';
+        $this->assertPreparedRejected('registry_documents', self::encode($unknown), 'unexpected document key');
+
+        $swapped = self::prepared();
+        [$swapped['documents'][1], $swapped['documents'][2]] = [$swapped['documents'][2], $swapped['documents'][1]];
+        $this->assertPreparedRejected('registry_documents', self::encode($swapped), 'key order');
+    }
+
+    public function test_prepared_registry_holds_exactly_one_rev_0001_version_per_document(): void
+    {
+        $second = self::prepared();
+        $second['documents'][1]['versions'][] = self::version('personal-data-policy', 'rev-0002', LegalRegistry::CONTENT_PDF, 'SYN-APR-POLICY-2', []);
+        $this->assertPreparedRejected('registry_prepared_version', self::encode($second), 'two PDF versions');
+
+        $page = self::prepared();
+        $page['documents'][0]['versions'][] = self::version('inquiry-consent-text', 'rev-0002', LegalRegistry::CONTENT_HTML, 'SYN-APR-CONSENT-2', [
+            ['placeholder' => 'POLICY', 'document_key' => 'personal-data-policy', 'version_id' => 'rev-0001'],
+        ]);
+        $this->assertPreparedRejected('registry_prepared_version', self::encode($page), 'two page versions');
+
+        $none = self::prepared();
+        $none['documents'][3]['versions'] = [];
+        $this->assertPreparedRejected('registry_version_id', self::encode($none), 'no version');
+
+        foreach (['rev-0002', 'rev-0000', 'leg-0001', 'rev-1', 'REV-0001', 'rev-0001 '] as $id) {
+            $wrong = self::prepared();
+            $wrong['documents'][4]['versions'][0]['version_id'] = $id;
+            $this->assertPreparedRejected('registry_version_id', self::encode($wrong), "initial id $id");
+        }
+    }
+
+    public function test_prepared_versions_are_locked_with_structural_references_and_derived_paths(): void
+    {
+        $unlocked = self::prepared();
+        $unlocked['documents'][2]['versions'][0]['locked'] = false;
+        $this->assertPreparedRejected('registry_version_locked', self::encode($unlocked), 'unlocked');
+
+        foreach ([1, 'true', null] as $locked) {
+            $coerced = self::prepared();
+            $coerced['documents'][2]['versions'][0]['locked'] = $locked;
+            $this->assertPreparedRejected('registry_version_locked', self::encode($coerced), 'locked as ' . var_export($locked, true));
+        }
+        foreach (['', ' SYN', 'SYN APR', '-SYN', 'SYN-', str_repeat('A', 129), "SYN\u{0001}", null, 7] as $reference) {
+            $data = self::prepared();
+            $data['documents'][3]['versions'][0]['approval_reference'] = $reference;
+            $this->assertPreparedRejected('registry_approval_reference', self::encode($data), var_export($reference, true));
+        }
+
+        $path = self::prepared();
+        $path['documents'][5]['versions'][0]['path'] = 'versions/user-agreement/rev-0001/Document.pdf';
+        $this->assertPreparedRejected('registry_path', self::encode($path), 'derived path');
+        $type = self::prepared();
+        $type['documents'][0]['versions'][0]['content_type'] = 'application/pdf';
+        $this->assertPreparedRejected('registry_content_type', self::encode($type), 'content type');
+        $hash = self::prepared();
+        $hash['documents'][5]['versions'][0]['sha256'] = strtoupper(hash('sha256', 'x'));
+        $this->assertPreparedRejected('registry_hash', self::encode($hash), 'sha256');
+        foreach ([0, -1, '1200', 1200.5, LegalRegistry::MAX_PDF_BYTES + 1] as $bytes) {
+            $size = self::prepared();
+            $size['documents'][5]['versions'][0]['bytes'] = $bytes;
+            $this->assertPreparedRejected('registry_bytes', self::encode($size), 'bytes ' . var_export($bytes, true));
+        }
+    }
+
+    public function test_prepared_links_must_resolve_and_bind_the_policy_exactly_once(): void
+    {
+        $unresolved = self::prepared();
+        $unresolved['documents'][0]['versions'][0]['links'][0]['version_id'] = 'rev-0002';
+        $this->assertPreparedRejected('registry_links', self::encode($unresolved), 'unresolved version');
+
+        $unknown = self::prepared();
+        $unknown['documents'][0]['versions'][0]['links'][0]['document_key'] = 'privacy';
+        $this->assertPreparedRejected('registry_links', self::encode($unknown), 'unknown target');
+
+        $page = self::prepared();
+        $page['documents'][0]['versions'][0]['links'][0]['document_key'] = 'inquiry-consent-text';
+        $this->assertPreparedRejected('registry_links', self::encode($page), 'page as target');
+
+        $pdfLink = self::prepared();
+        $pdfLink['documents'][5]['versions'][0]['links'][] = $pdfLink['documents'][0]['versions'][0]['links'][0];
+        $this->assertPreparedRejected('registry_links', self::encode($pdfLink), 'PDF carrying a link');
+
+        $toPolicy = ['placeholder' => 'POLICY', 'document_key' => 'personal-data-policy', 'version_id' => 'rev-0001'];
+        $toAgreement = ['placeholder' => 'TERMS', 'document_key' => 'user-agreement', 'version_id' => 'rev-0001'];
+        $cases = [
+            'no link' => [],
+            'only another document' => [$toAgreement],
+            'POLICY targets another document' => [['placeholder' => 'POLICY', 'document_key' => 'user-agreement', 'version_id' => 'rev-0001']],
+            'policy under another name' => [['placeholder' => 'PRIVACY', 'document_key' => 'personal-data-policy', 'version_id' => 'rev-0001']],
+            'policy linked twice' => [$toPolicy, ['placeholder' => 'PRIVACY', 'document_key' => 'personal-data-policy', 'version_id' => 'rev-0001']],
+        ];
+        foreach ($cases as $label => $links) {
+            $data = self::prepared();
+            $data['documents'][0]['versions'][0]['links'] = $links;
+            $this->assertPreparedRejected('registry_policy_link', self::encode($data), $label);
+        }
+
+        $several = self::prepared();
+        $several['documents'][0]['versions'][0]['links'] = [$toAgreement, $toPolicy];
+        $this->assertSame(['TERMS', 'POLICY'], LegalRegistry::parsePrepared(self::encode($several))->placeholders('inquiry-consent-text', 'rev-0001'));
+    }
+
+    public function test_prepared_surfaces_and_fields_are_as_strict_as_active_ones(): void
+    {
+        $surface = self::prepared();
+        $surface['documents'][5]['surface']['asset_path'] = 'documents/Other.pdf';
+        $this->assertPreparedRejected('registry_surface', self::encode($surface), 'public file binding');
+
+        $route = self::prepared();
+        $route['documents'][0]['surface']['route_name'] = 'review_personal_data_consent.info';
+        $this->assertPreparedRejected('registry_surface', self::encode($route), 'consent route');
+
+        $extra = self::prepared();
+        $extra['documents'][2]['versions'][0]['lifecycle_status'] = 'prepared';
+        $this->assertPreparedRejected('registry_fields', self::encode($extra), 'no state field exists: prepared is derived from empty histories');
+
+        $missing = self::prepared();
+        unset($missing['documents'][3]['restrictions']);
+        $this->assertPreparedRejected('registry_fields', self::encode($missing), 'missing field');
+
+        $format = self::prepared();
+        $format['format'] = '1';
+        $this->assertPreparedRejected('registry_format', self::encode($format), 'format as string');
+
+        $objectActivations = self::prepared();
+        $objectActivations['documents'][1]['activations'] = (object) [];
+        $this->assertPreparedRejected('registry_noncanonical', self::encode($objectActivations), 'an object is not an empty list');
+
+        $stringActivations = self::prepared();
+        $stringActivations['documents'][1]['activations'] = '';
+        $this->assertPreparedRejected('registry_not_prepared', self::encode($stringActivations), 'a non-list is not an empty list');
+    }
+
+    public function test_prepared_input_keeps_the_canonical_byte_rules(): void
+    {
+        $valid = self::encode(self::prepared());
+
+        $this->assertPreparedRejected('registry_encoding', "\xEF\xBB\xBF" . $valid, 'BOM');
+        $this->assertPreparedRejected('registry_encoding', str_replace("\n", "\r\n", $valid), 'CRLF');
+        $this->assertPreparedRejected('registry_encoding', substr($valid, 0, -1), 'missing final LF');
+        $this->assertPreparedRejected('registry_encoding', $valid . "\n", 'two final LF');
+        $this->assertPreparedRejected('registry_encoding', str_replace('SYN-APR-POLICY-1', "SYN-APR-POLICY-\u{00E9}", $valid), 'non-ASCII');
+        $this->assertPreparedRejected('registry_size', '', 'empty');
+        $this->assertPreparedRejected('registry_size', str_repeat(' ', LegalRegistry::MAX_BYTES) . "\n", 'oversized');
+        $this->assertPreparedRejected('registry_json', "not json\n", 'not JSON');
+        $this->assertPreparedRejected('registry_noncanonical', json_encode(self::prepared(), JSON_UNESCAPED_SLASHES) . "\n", 'compact');
+        $this->assertPreparedRejected('registry_noncanonical', str_replace('documents/', 'documents\\/', $valid), 'escaped slash');
+        $this->assertPreparedRejected('registry_noncanonical',
+            str_replace("    \"format\": 1,\n", "    \"format\": 1,\n    \"format\": 1,\n", $valid), 'duplicate member');
+    }
+
+    public function test_prepared_and_active_parsing_do_not_depend_on_time_environment_or_files(): void
+    {
+        $prepared = self::encode(self::prepared());
+        $first = LegalRegistry::parsePrepared($prepared);
+        $second = LegalRegistry::parsePrepared($prepared);
+        $this->assertEquals($first, $second);
+        $this->assertSame($first->artifacts(), $second->artifacts());
+
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/app/Services/Legal/LegalRegistry.php');
+        $code = (string) preg_replace('~/\*.*?\*/|//[^\n]*~s', '', $source);
+        // The validator's own private date() helper (calendar validation of a string) is not the PHP clock function.
+        $code = str_replace(['self::date(', 'function date('], ['self::calendarDay(', 'function calendarDay('], $code);
+        foreach ([
+            '/\b(?:time|date|gmdate|mktime|strtotime|microtime|hrtime|date_default_timezone_get)\s*\(/i',
+            '/\b(?:DateTime|DateTimeImmutable|Carbon)\b|\bnow\s*\(/',
+            '/\b(?:getenv|env|config|app|base_path|storage_path|public_path|resource_path|file_get_contents|fopen|file_exists|is_file|glob|scandir|file_put_contents)\s*\(/',
+            '/\$_(?:ENV|SERVER|GET|POST|COOKIE|REQUEST)\b/',
+        ] as $pattern) {
+            $this->assertSame(0, preg_match($pattern, $code, $found), 'LegalRegistry must stay pure: ' . ($found[0] ?? ''));
+        }
+    }
+
+    public function test_nothing_in_the_application_uses_the_prepared_entry_points_yet(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $allowedDefinitions = [
+            'app/Services/Legal/LegalRegistry.php',
+            'scripts/release/legal-package-check.php',
+        ];
+        $found = [];
+        foreach (['app', 'routes', 'resources/views', 'config', 'bootstrap', 'database', 'scripts'] as $directory) {
+            if (! is_dir("$root/$directory")) {
+                continue;
+            }
+            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$root/$directory", \FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if (! $file->isFile() || ! preg_match('/\.(?:php|json)$/', $file->getFilename())) {
+                    continue;
+                }
+                $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+                if (in_array($relative, $allowedDefinitions, true)) {
+                    continue;
+                }
+                if (preg_match('/parsePrepared|checkPreparedTar|verifyPrepared/', (string) file_get_contents($file->getPathname())) === 1) {
+                    $found[] = $relative;
+                }
+            }
+        }
+
+        $this->assertSame([], $found, 'no loader, route, view, builder or other script may use the prepared entry points');
+    }
+
     // ------------------------------------------------------------------------------------- fixtures
+
+    private function assertPreparedRejected(string $reason, string $raw, string $label = ''): void
+    {
+        try {
+            LegalRegistry::parsePrepared($raw);
+        } catch (LegalArchiveException $e) {
+            $this->assertSame($reason, $e->reason, "$label: " . $e->getMessage());
+
+            return;
+        }
+        $this->fail("$label: prepared registry must be rejected with $reason");
+    }
+
+    /** The same six documents as data(), prepared: one locked rev-0001 each, no activation, no restriction. */
+    private static function prepared(): array
+    {
+        $data = self::data();
+        foreach (array_keys($data['documents']) as $i) {
+            $data['documents'][$i]['activations'] = [];
+            $data['documents'][$i]['restrictions'] = [];
+        }
+
+        return $data;
+    }
 
     private function assertRegistryRejected(string $reason, string $raw, string $label = ''): void
     {

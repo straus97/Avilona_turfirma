@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\Legal\LegalArchiveException;
+use App\Services\Legal\LegalFragment;
 use App\Services\Legal\LegalRegistry;
 use LegalPackageCheck;
 use PHPUnit\Framework\TestCase;
@@ -327,6 +328,312 @@ class LegalPackageCheckTest extends TestCase
         $this->assertStringNotContainsString('rename(', $buildCode, 'no replace-capable publication fallback');
     }
 
+    // ------------------------------------------------------------------------------------- prepared state (S1-B / B1a)
+
+    /** @return array<string, string> a complete synthetic PREPARED archive: one rev-0001 per document, no activation */
+    private static function preparedFiles(): array
+    {
+        return self::files(self::artifacts(), true);
+    }
+
+    public function test_valid_complete_synthetic_prepared_archive_is_verified_as_prepared_not_releasable(): void
+    {
+        $files = self::preparedFiles();
+        $tar = self::tar($files);
+
+        $summary = $this->checkPrepared($tar);
+
+        $this->assertSame('PREPARED', $summary['state']);
+        $this->assertSame(LegalPackageCheck::STATE_PREPARED, $summary['state']);
+        $this->assertFalse($summary['releasable'], 'prepared verification is not a release authorization');
+        $this->assertSame(array_fill_keys(LegalRegistry::DOCUMENT_KEYS, 'rev-0001'), $summary['prepared_versions']);
+        $this->assertSame(6, $summary['artifacts']);
+        $this->assertSame(5, $summary['public_files']);
+        $this->assertSame(hash('sha256', $files[self::ARCHIVE . '/registry.json']), $summary['registry_sha256']);
+        $this->assertSame(hash('sha256', $tar), $summary['archive_sha256']);
+        $this->assertSame(
+            ['state', 'releasable', 'registry_sha256', 'prepared_versions', 'artifacts', 'public_files', 'archive_sha256'],
+            array_keys($summary)
+        );
+        foreach (['current', 'active', 'activated'] as $forbidden) {
+            $this->assertArrayNotHasKey($forbidden, $summary, 'prepared identities are never labelled current or active');
+        }
+    }
+
+    public function test_active_and_prepared_verifiers_reject_each_others_archives(): void
+    {
+        $prepared = self::tar(self::preparedFiles());
+        $active = self::tar(self::files(self::artifacts()));
+
+        $this->assertLegalRejected('registry_activation', $prepared, 'active verifier on a prepared archive');
+        $this->assertPreparedLegalRejected('registry_not_prepared', $active, 'prepared verifier on an active archive');
+
+        $mixed = self::preparedFiles();
+        $data = json_decode($mixed[self::ARCHIVE . '/registry.json'], true, 64, JSON_THROW_ON_ERROR);
+        $data['documents'][5]['activations'] = [['version_id' => 'rev-0001', 'reference' => 'SYN-ACT-1', 'effective_from' => '2027-01-01']];
+        $mixed[self::ARCHIVE . '/registry.json'] = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        $this->assertPreparedLegalRejected('registry_not_prepared', self::tar($mixed), 'mixed state, prepared verifier');
+        $this->assertLegalRejected('registry_activation', self::tar($mixed), 'mixed state, active verifier');
+    }
+
+    public function test_the_active_entry_point_keeps_its_api_and_result_contract(): void
+    {
+        $summary = $this->check(self::tar(self::files(self::artifacts())));
+        $this->assertSame(['registry_sha256', 'current', 'artifacts', 'public_files', 'archive_sha256'], array_keys($summary));
+
+        $constructor = (new \ReflectionClass(LegalPackageCheck::class))->getConstructor();
+        $this->assertTrue($constructor === null || $constructor->getNumberOfParameters() === 0, 'no mode flag can reach the verifier');
+        foreach (['checkTar' => ['tarFile', 'prefix'], 'checkPreparedTar' => ['tarFile', 'prefix'], 'verify' => [], 'verifyPrepared' => []] as $method => $names) {
+            $parameters = array_map(
+                static fn (\ReflectionParameter $p): string => $p->getName(),
+                (new \ReflectionMethod(LegalPackageCheck::class, $method))->getParameters()
+            );
+            $this->assertSame($names, $parameters, "$method takes no caller-controlled permissive flag");
+        }
+        $this->assertSame(
+            ['MAX_ARCHIVE_ENTRIES', 'MAX_RETAINED_FRAGMENTS', 'MAX_PUBLIC_PDFS', 'PUBLIC_DOCUMENTS', 'STATE_PREPARED'],
+            array_keys((new \ReflectionClass(LegalPackageCheck::class))->getConstants())
+        );
+    }
+
+    public function test_prepared_archive_inventory_is_exact(): void
+    {
+        $files = self::preparedFiles();
+
+        $missingFragment = $files;
+        unset($missingFragment[self::ARCHIVE . '/versions/inquiry-consent-text/rev-0001/fragment.html']);
+        $this->assertPreparedLegalRejected('package_inventory_missing', self::tar($missingFragment), 'missing fragment');
+
+        $missingPdf = $files;
+        unset($missingPdf[self::UA_ARCHIVED]);
+        $this->assertPreparedLegalRejected('package_inventory_missing', self::tar($missingPdf), 'missing archived PDF');
+
+        $withoutRegistry = $files;
+        unset($withoutRegistry[self::ARCHIVE . '/registry.json']);
+        $this->assertPreparedLegalRejected('package_registry_missing', self::tar($withoutRegistry), 'missing registry');
+        $this->assertPreparedLegalRejected('package_registry_missing', self::tar($withoutRegistry, [self::ARCHIVE . '/registry.json']), 'registry as a directory');
+
+        foreach ([
+            'note beside an artifact' => self::ARCHIVE . '/versions/user-agreement/rev-0001/notes.txt',
+            'second version' => self::ARCHIVE . '/versions/user-agreement/rev-0002/document.pdf',
+            'file at the archive root' => self::ARCHIVE . '/README.txt',
+            'legacy copy' => self::ARCHIVE . '/legacy/User_Agreement.pdf',
+        ] as $label => $path) {
+            $extra = $files;
+            $extra[$path] = self::pdf('user-agreement', 'extra');
+            $this->assertPreparedLegalRejected('package_inventory_unexpected', self::tar($extra), $label);
+        }
+        $this->assertPreparedLegalRejected('package_inventory_unexpected', self::tar($files, [self::ARCHIVE . '/drafts']), 'unexpected directory');
+
+        $variantOnly = [];
+        foreach ($files as $path => $bytes) {
+            $variantOnly[str_replace(self::ARCHIVE, 'resources/Legal-Archive', $path)] = $bytes;
+        }
+        $this->assertPreparedLegalRejected('package_inventory_unexpected', self::tar($variantOnly), 'only a case variant of the archive root');
+
+        $caseRoot = $files;
+        $caseRoot['resources/Legal-Archive/extra.pdf'] = self::pdf('user-agreement', 'rev-0001');
+        $this->assertPreparedTarRejected('tar_case_collision', self::tar($caseRoot, [], '', false), 'case variant beside the archive root');
+    }
+
+    public function test_prepared_artifact_size_hash_and_fragment_content_are_verified(): void
+    {
+        $files = self::preparedFiles();
+
+        $sameSize = $files;
+        $sameSize[self::UA_ARCHIVED] = strtoupper($files[self::UA_ARCHIVED]);
+        $this->assertSame(strlen($files[self::UA_ARCHIVED]), strlen($sameSize[self::UA_ARCHIVED]));
+        $this->assertPreparedLegalRejected('package_artifact_mismatch', self::tar($sameSize), 'wrong hash, same size');
+
+        $longer = $files;
+        $longer[self::UA_ARCHIVED] .= "\n";
+        $this->assertPreparedLegalRejected('package_artifact_mismatch', self::tar($longer), 'wrong size');
+
+        $fragment = $files;
+        $fragment[self::ARCHIVE . '/versions/inquiry-consent-text/rev-0001/fragment.html'] = str_replace('policy', 'POLICY', self::FRAGMENT);
+        $this->assertPreparedLegalRejected('package_artifact_mismatch', self::tar($fragment), 'fragment bytes differ from the pin');
+
+        $artifacts = self::artifacts();
+        $artifacts[self::CONSENT]['rev-0001'] = "<h1>Synthetic consent</h1>\n<p>Broken<br>markup.</p>\n";
+        $this->assertPreparedLegalRejected('fragment_markup', self::tar(self::files($artifacts, true)), 'pinned but invalid fragment grammar');
+
+        $artifacts[self::CONSENT]['rev-0001'] = "<h1>Synthetic consent</h1>\n<p>No link at all.</p>\n";
+        $this->assertPreparedLegalRejected('fragment_placeholder', self::tar(self::files($artifacts, true)), 'declared placeholder not used');
+
+        $artifacts[self::CONSENT]['rev-0001'] = self::FRAGMENT
+            . "<p>See <a href=\"%%LEGAL_LINK:TERMS%%\" target=\"_blank\" rel=\"noopener\">the terms</a>.</p>\n";
+        $this->assertPreparedLegalRejected('fragment_placeholder', self::tar(self::files($artifacts, true)), 'placeholder the registry does not declare');
+    }
+
+    public function test_prepared_registry_policy_binding_is_verified_inside_the_package(): void
+    {
+        $files = self::preparedFiles();
+        $data = json_decode($files[self::ARCHIVE . '/registry.json'], true, 64, JSON_THROW_ON_ERROR);
+        $data['documents'][0]['versions'][0]['links'] = [];
+        $files[self::ARCHIVE . '/registry.json'] = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+
+        $this->assertPreparedLegalRejected('registry_policy_link', self::tar($files));
+    }
+
+    public function test_prepared_public_pdfs_are_exactly_the_five_registered_files_equal_to_rev_0001(): void
+    {
+        $files = self::preparedFiles();
+
+        $drift = $files;
+        $drift[self::UA_PUBLIC] = strrev($files[self::UA_PUBLIC]);
+        $this->assertPreparedLegalRejected('package_public_mismatch', self::tar($drift), 'public PDF drift');
+
+        $missing = $files;
+        unset($missing[self::UA_PUBLIC]);
+        $this->assertPreparedLegalRejected('package_public_missing', self::tar($missing), 'missing public PDF');
+
+        foreach ([
+            'extra PDF' => 'public/documents/Extra_Synthetic.pdf',
+            'nested PDF' => 'public/documents/archive/Nested.pdf',
+            'upper-case extension' => 'public/documents/Other.PDF',
+        ] as $label => $path) {
+            $extra = $files;
+            $extra[$path] = self::pdf('user-agreement', 'rev-0001');
+            $this->assertPreparedLegalRejected('package_public_unexpected', self::tar($extra), $label);
+        }
+
+        $other = $files;
+        $other['public/img/brochure.pdf'] = self::pdf('user-agreement', 'rev-0001');
+        $this->assertSame(5, $this->checkPrepared(self::tar($other))['public_files'], 'PDFs outside public/documents are not legal bindings');
+
+        $artifacts = self::artifacts();
+        $files = self::files($artifacts, true);
+        $artifacts['user-agreement']['rev-0001'] = self::pdf('user-agreement', 'different-approved-bytes');
+        $consistentArchive = self::files($artifacts, true);
+        $consistentArchive[self::UA_PUBLIC] = $files[self::UA_PUBLIC];
+        $this->assertPreparedLegalRejected('package_public_mismatch', self::tar($consistentArchive), 'archive and public file each match their own pin');
+    }
+
+    public function test_prepared_integrity_is_verified_above_the_content_scan_threshold(): void
+    {
+        $artifacts = self::artifacts();
+        $large = self::pdf('user-agreement', 'rev-0001') . str_repeat('%synthetic padding%', 110_000);
+        $this->assertGreaterThan(2_000_000, strlen($large));
+        $artifacts['user-agreement']['rev-0001'] = $large;
+        $files = self::files($artifacts, true);
+
+        $this->assertSame('rev-0001', $this->checkPrepared(self::tar($files))['prepared_versions']['user-agreement']);
+
+        $lastByte = $files;
+        $lastByte[self::UA_PUBLIC] = substr($large, 0, -1) . 'X';
+        $this->assertPreparedLegalRejected('package_public_mismatch', self::tar($lastByte), 'only the final byte of a large public PDF differs');
+
+        $archived = $files;
+        $archived[self::UA_ARCHIVED] = substr($large, 0, -1) . 'X';
+        $this->assertPreparedLegalRejected('package_artifact_mismatch', self::tar($archived), 'only the final byte of a large artifact differs');
+    }
+
+    public function test_prepared_verification_rejects_nonregular_aliased_and_malformed_evidence(): void
+    {
+        $files = self::preparedFiles();
+
+        $symlink = self::header(self::ROOT . '/' . self::ARCHIVE . '/current', 0, '2', ['linkname' => 'registry.json']);
+        $this->assertPreparedTarRejected('tar_type', self::tar($files, [], $symlink), 'symbolic link in the archive');
+
+        $hardlink = self::header(self::ROOT . '/public/documents/Linked.pdf', 0, '1', ['linkname' => self::ROOT . '/' . self::UA_PUBLIC]);
+        $this->assertPreparedTarRejected('tar_type', self::tar($files, [], $hardlink), 'hard link to a public PDF');
+
+        $duplicate = self::entry(self::ARCHIVE . '/registry.json', $files[self::ARCHIVE . '/registry.json']);
+        $this->assertPreparedTarRejected('tar_duplicate', self::tar($files, [], $duplicate), 'duplicate registry');
+        $caseVariant = self::entry(self::ARCHIVE . '/Registry.json', $files[self::ARCHIVE . '/registry.json']);
+        $this->assertPreparedTarRejected('tar_case_collision', self::tar($files, [], $caseVariant), 'case-variant registry');
+
+        $publicVariant = $files;
+        $publicVariant['Public/documents/Extra.pdf'] = self::pdf('user-agreement', 'rev-0001');
+        $this->assertPreparedTarRejected('tar_case_collision', self::tar($publicVariant, [], '', false), 'case variant of the public directory');
+
+        $tar = self::tar($files);
+        $corrupt = $tar;
+        $corrupt[2 * 512 + 3] = $corrupt[2 * 512 + 3] === 'a' ? 'b' : 'a';
+        $this->assertPreparedTarRejected('tar_header_checksum', $corrupt, 'corrupted header');
+        $this->assertPreparedTarRejected('tar_prefix', $tar, 'wrong expected prefix', 'avilona-public-other/');
+        try {
+            $this->checkPrepared(substr($tar, 0, intdiv(strlen($tar), 2)));
+            $this->fail('a truncated package must be rejected');
+        } catch (ReleaseTarException $e) {
+            $this->assertContains($e->reason, ['tar_truncated', 'tar_termination', 'tar_header_checksum', 'tar_header_format']);
+        }
+
+        $invalid = $files;
+        $invalid[self::ARCHIVE . '/registry.json'] = str_replace("\n", "\r\n", $files[self::ARCHIVE . '/registry.json']);
+        $this->assertPreparedLegalRejected('registry_encoding', self::tar($invalid), 'registry rules apply inside the prepared package');
+
+        $malformed = $files;
+        $malformed[self::ARCHIVE . '/registry.json'] = "not json\n";
+        $this->assertPreparedLegalRejected('registry_json', self::tar($malformed), 'malformed registry');
+
+        $oversized = $files;
+        $oversized[self::ARCHIVE . '/registry.json'] = str_repeat(' ', LegalRegistry::MAX_BYTES) . "\n";
+        $this->assertPreparedLegalRejected('registry_size', self::tar($oversized), 'oversized registry');
+
+        $artifacts = self::artifacts();
+        $artifacts[self::CONSENT]['rev-0001'] = "<h1>Synthetic consent</h1>\n<p>" . str_repeat('x', LegalFragment::MAX_BYTES) . "</p>\n";
+        $this->assertPreparedLegalRejected('registry_bytes', self::tar(self::files($artifacts, true)), 'oversized fragment cannot be pinned');
+    }
+
+    public function test_prepared_verification_uses_the_same_bounded_evidence_retention(): void
+    {
+        $files = self::preparedFiles();
+        for ($i = 0; $i < LegalPackageCheck::MAX_RETAINED_FRAGMENTS; $i++) {
+            $files[self::ARCHIVE . "/v/$i/fragment.html"] = self::FRAGMENT;
+        }
+        $this->assertPreparedLegalRejected('package_limit', self::tar($files), 'too many fragments');
+
+        $pdfs = self::preparedFiles();
+        for ($i = 0; $i <= LegalPackageCheck::MAX_PUBLIC_PDFS; $i++) {
+            $pdfs["public/documents/extra$i.pdf"] = self::pdf('user-agreement', 'rev-0001');
+        }
+        $this->assertPreparedLegalRejected('package_limit', self::tar($pdfs), 'too many public PDFs');
+    }
+
+    public function test_prepared_verification_is_deterministic_and_independent_of_the_date(): void
+    {
+        $tar = self::tar(self::preparedFiles());
+        $first = $this->checkPrepared($tar);
+        $second = $this->checkPrepared($tar);
+        $this->assertSame($first, $second);
+
+        $timezone = date_default_timezone_get();
+        try {
+            foreach (['UTC', 'Pacific/Kiritimati', 'America/Adak'] as $zone) {
+                date_default_timezone_set($zone);
+                $this->assertSame($first, $this->checkPrepared($tar), $zone);
+            }
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/scripts/release/legal-package-check.php');
+        $code = (string) preg_replace('~/\*.*?\*/|//[^\n]*~s', '', $source);
+        $this->assertSame(0, preg_match('/\b(?:time|date|gmdate|mktime|strtotime|microtime|hrtime|getenv|env)\s*\(|\bDateTime|\bCarbon|\bnow\s*\(/i', $code, $found), $found[0] ?? '');
+    }
+
+    public function test_prepared_verification_is_not_wired_into_the_builder_and_authorizes_nothing(): void
+    {
+        $buildSource = (string) file_get_contents(dirname(__DIR__, 2) . '/scripts/release/build-public-package.php');
+        $buildCode = (string) preg_replace('~/\*.*?\*/|//[^\n]*~s', '', $buildSource);
+
+        foreach (['PreparedTar', 'verifyPrepared', 'parsePrepared', 'PREPARED', 'LegalPackageCheck', 'legal-package-check'] as $needle) {
+            $this->assertStringNotContainsString($needle, $buildCode, "the builder must not use $needle");
+        }
+        $this->assertStringContainsString('legal_archive=NOT_ACTIVE', $buildCode, 'the NOT_ACTIVE guard stays intact');
+        $this->assertStringContainsString('assert_legal_archive_not_active($sha);', $buildCode);
+        $this->assertStringContainsString("legal_archive NOT_ACTIVE\\n", $buildCode);
+
+        $manifest = (string) file_get_contents(dirname(__DIR__, 2) . '/scripts/release/public-package-manifest.json');
+        $this->assertStringNotContainsString('legal-archive', $manifest, 'the manifest does not package a legal archive in B1a');
+        $this->assertDirectoryDoesNotExist(dirname(__DIR__, 2) . '/resources/legal-archive');
+
+        $summary = $this->checkPrepared(self::tar(self::preparedFiles()));
+        $this->assertFalse($summary['releasable']);
+        $this->assertSame('PREPARED', $summary['state']);
+    }
+
     // ------------------------------------------------------------------------------------- package fixtures
 
     /** @return array<string, array<string, string>> document key => version id => synthetic artifact bytes */
@@ -345,8 +652,11 @@ class LegalPackageCheckTest extends TestCase
         return "%PDF-1.4\n% synthetic placeholder for $key $version\n%%EOF\n";
     }
 
-    /** Registry pinned to the given artifacts: every version activated in order, the last one current. */
-    private static function registry(array $artifacts): string
+    /**
+     * Registry pinned to the given artifacts: every version activated in order, the last one current. With
+     * $prepared no version is activated (the PREPARED state; one version per document).
+     */
+    private static function registry(array $artifacts, bool $prepared = false): string
     {
         $documents = [];
         foreach ($artifacts as $key => $versions) {
@@ -372,7 +682,9 @@ class LegalPackageCheckTest extends TestCase
                         'version_id' => isset($artifacts['personal-data-policy'][$id]) ? $id : 'rev-0001',
                     ]] : [],
                 ];
-                $activations[] = ['version_id' => $id, 'reference' => 'SYN-ACT-' . $n, 'effective_from' => sprintf('2027-01-%02d', $n)];
+                if (! $prepared) {
+                    $activations[] = ['version_id' => $id, 'reference' => 'SYN-ACT-' . $n, 'effective_from' => sprintf('2027-01-%02d', $n)];
+                }
             }
             $documents[] = [
                 'key' => $key,
@@ -390,12 +702,12 @@ class LegalPackageCheckTest extends TestCase
     }
 
     /** @return array<string, string> package-relative path => bytes */
-    private static function files(array $artifacts): array
+    private static function files(array $artifacts, bool $prepared = false): array
     {
         $files = [
             'artisan' => "synthetic\n",
             'public/documents/.htaccess' => "synthetic\n",
-            self::ARCHIVE . '/registry.json' => self::registry($artifacts),
+            self::ARCHIVE . '/registry.json' => self::registry($artifacts, $prepared),
         ];
         foreach ($artifacts as $key => $versions) {
             foreach ($versions as $id => $bytes) {
@@ -535,6 +847,35 @@ class LegalPackageCheckTest extends TestCase
             return;
         }
         $this->fail("$label: package must be rejected with $reason");
+    }
+
+    private function checkPrepared(string $tar, ?string $prefix = self::ROOT . '/'): array
+    {
+        return LegalPackageCheck::checkPreparedTar($this->write($tar), $prefix);
+    }
+
+    private function assertPreparedLegalRejected(string $reason, string $tar, string $label = ''): void
+    {
+        try {
+            $this->checkPrepared($tar);
+        } catch (LegalArchiveException $e) {
+            $this->assertSame($reason, $e->reason, "$label: " . $e->getMessage());
+
+            return;
+        }
+        $this->fail("$label: prepared package must be rejected with $reason");
+    }
+
+    private function assertPreparedTarRejected(string $reason, string $tar, string $label, ?string $prefix = self::ROOT . '/'): void
+    {
+        try {
+            $this->checkPrepared($tar, $prefix);
+        } catch (ReleaseTarException $e) {
+            $this->assertSame($reason, $e->reason, "$label: " . $e->getMessage());
+
+            return;
+        }
+        $this->fail("$label: prepared package must be rejected with $reason");
     }
 
     private function assertTarRejected(string $reason, string $tar, string $label, ?string $prefix = self::ROOT . '/'): void

@@ -125,7 +125,12 @@ class PublicDocumentExposureTest extends TestCase
         foreach (['public/**/*.doc export-ignore', 'public/**/*.docx export-ignore', 'public/**/*.psd export-ignore'] as $rule) {
             $this->assertStringContainsString($rule, $attributes);
         }
-        $this->assertDoesNotMatchRegularExpression('/pdf|png|jpe?g|svg|ico|css|js/i', preg_replace('/^#.*$/m', '', $attributes), 'only editable sources are denied');
+        // NOV-PUBLIC-LEGAL-01 S1-B / B1a: PDF names may now appear, but only as binary / no-text-conversion rules.
+        // The contract is checked rule by rule instead of by a blanket "no pdf in the file" pattern.
+        $this->assertSame([], $this->attributeViolations($attributes), 'only editable sources are denied; legal artifacts are only classified');
+        foreach (['public/documents/*.pdf binary', 'resources/legal-archive/** -text', 'resources/legal-archive/**/*.pdf binary'] as $rule) {
+            $this->assertContains($rule, $this->attributeRuleLines($attributes), 'exact-byte rule missing');
+        }
 
         $git = trim((string) @shell_exec('git --version 2>&1'));
         if (! str_starts_with($git, 'git version')) {
@@ -144,6 +149,155 @@ class PublicDocumentExposureTest extends TestCase
         }
         $this->assertStringContainsString('public/documents/.htaccess', $list);
         $this->assertStringContainsString('public/img/special/1.jpg', $list);
+    }
+
+    /** Patterns that may carry export-ignore: exactly the editable sources, nothing else. */
+    private const EDITABLE_EXPORT_IGNORE = ['public/**/*.doc', 'public/**/*.docx', 'public/**/*.psd'];
+
+    /** @return list<string> the non-comment rule lines, whitespace-normalized */
+    private function attributeRuleLines(string $attributes): array
+    {
+        $lines = [];
+        foreach (preg_split('/\R/', $attributes) ?: [] as $line) {
+            $line = trim($line);
+            if ($line !== '' && $line[0] !== '#') {
+                $lines[] = (string) preg_replace('/\s+/', ' ', $line);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Violations of the release-archive contract in a .gitattributes text:
+     * - export attributes (export-ignore, export-subst, in any form) exist only as plain export-ignore on exactly
+     *   the editable-source patterns, and all of those are present — so no PDF, image, style, script or legal
+     *   archive file, and no wildcard, can be excluded from a release archive;
+     * - every other rule only classifies legal artifacts (binary / -text) under public/documents/ or
+     *   resources/legal-archive/.
+     *
+     * @return list<string>
+     */
+    private function attributeViolations(string $attributes): array
+    {
+        $violations = [];
+        $exportIgnored = [];
+        foreach ($this->attributeRuleLines($attributes) as $line) {
+            $attrs = explode(' ', $line);
+            $pattern = array_shift($attrs);
+            if (array_filter($attrs, static fn (string $a): bool => str_contains($a, 'export-')) !== []) {
+                if ($attrs === ['export-ignore'] && in_array($pattern, self::EDITABLE_EXPORT_IGNORE, true)) {
+                    $exportIgnored[$pattern] = true;
+                } else {
+                    $violations[] = "forbidden export rule: $line";
+                }
+
+                continue;
+            }
+            $scoped = str_starts_with($pattern, 'public/documents/') || str_starts_with($pattern, 'resources/legal-archive/');
+            if (! $scoped || $attrs === [] || array_diff($attrs, ['binary', '-text']) !== []) {
+                $violations[] = "unexpected attribute rule: $line";
+            }
+        }
+        foreach (self::EDITABLE_EXPORT_IGNORE as $pattern) {
+            if (! isset($exportIgnored[$pattern])) {
+                $violations[] = "missing export-ignore for $pattern";
+            }
+        }
+
+        return $violations;
+    }
+
+    public function test_attribute_contract_accepts_binary_rules_and_rejects_exclusions_of_required_files(): void
+    {
+        $base = "public/**/*.doc export-ignore\npublic/**/*.docx export-ignore\npublic/**/*.psd export-ignore\n";
+        $binary = "public/documents/*.pdf binary\nresources/legal-archive/** -text\nresources/legal-archive/**/*.pdf binary\n";
+
+        $this->assertSame([], $this->attributeViolations($base), 'the pre-B1a file');
+        $this->assertSame([], $this->attributeViolations("# comment mentioning pdf and png\n" . $base . "\n" . $binary), 'PDF binary rules are accepted');
+        $this->assertSame([], $this->attributeViolations(str_replace("\n", "\r\n", $base . $binary)), 'line endings do not matter');
+
+        foreach ([
+            'PDF excluded' => "public/documents/*.pdf export-ignore\n",
+            'PDF excluded by a broad pattern' => "public/**/*.pdf export-ignore\n",
+            'image excluded' => "public/**/*.png export-ignore\n",
+            'jpeg excluded' => "public/img/** export-ignore\n",
+            'style excluded' => "public/css/** export-ignore\n",
+            'script excluded' => "public/js/*.js export-ignore\n",
+            'icon excluded' => "public/favicon.ico export-ignore\n",
+            'everything excluded' => "* export-ignore\n",
+            'public tree excluded' => "public/** export-ignore\n",
+            'legal archive excluded' => "resources/legal-archive/** export-ignore\n",
+            'documents excluded' => "public/documents/* export-ignore\n",
+            'export-subst on a PDF' => "public/documents/*.pdf export-subst\n",
+            'export-ignore withdrawn' => "public/documents/*.pdf -export-ignore\n",
+            'export-ignore with another attribute' => "public/**/*.doc export-ignore binary\n",
+            'unscoped binary rule' => "*.pdf binary\n",
+            'text conversion on a PDF' => "public/documents/*.pdf text eol=crlf\n",
+            'unrelated attribute' => "public/documents/*.pdf filter=lfs\n",
+            'pattern without attributes' => "public/documents/*.pdf\n",
+        ] as $label => $rule) {
+            $this->assertNotSame([], $this->attributeViolations($base . $rule), $label);
+        }
+
+        foreach (self::EDITABLE_EXPORT_IGNORE as $pattern) {
+            $this->assertNotSame([], $this->attributeViolations(str_replace("$pattern export-ignore\n", '', $base)), "$pattern export-ignore removed");
+        }
+        $this->assertNotSame([], $this->attributeViolations($binary), 'missing editable-source exclusions');
+    }
+
+    public function test_effective_git_attributes_classify_legal_artifacts_without_excluding_release_files(): void
+    {
+        $git = trim((string) @shell_exec('git --version 2>&1'));
+        if (! str_starts_with($git, 'git version')) {
+            $this->markTestSkipped('git is not available');
+        }
+
+        $archive = 'resources/legal-archive/';
+        $paths = [
+            'public/documents/User_Agreement.pdf',
+            'public/documents/Policy_regarding_the_protection_and_processing_of_personal_data.pdf',
+            'public/documents/Public_offer_for_ticket_sales_and_hotel_bookings.pdf',
+            'public/documents/Public_offer_to_conclude_an_agreement_on_the_sale_of_a_tourism_product.pdf',
+            'public/documents/Reminder_for_those_traveling_abroad_general.pdf',
+            'public/documents/.htaccess',
+            'public/img/logo.png', 'public/img/special/1.jpg', 'public/favicon.ico', 'public/css/app.css', 'public/js/app.js',
+            'public/documents/Synthetic_source.doc', 'public/documents/Synthetic_source.docx', 'public/img/special/synthetic.psd',
+            $archive . 'registry.json',
+            $archive . 'versions/user-agreement/rev-0001/document.pdf',
+            $archive . 'versions/inquiry-consent-text/rev-0001/fragment.html',
+        ];
+        $command = 'cd ' . escapeshellarg(base_path()) . ' && git check-attr export-ignore export-subst binary text -- '
+            . implode(' ', array_map('escapeshellarg', $paths)) . ' 2>&1';
+        $effective = [];
+        foreach (preg_split('/\R/', trim((string) shell_exec($command))) ?: [] as $line) {
+            $this->assertSame(1, preg_match('/^(.+): (export-ignore|export-subst|binary|text): (.+)$/', $line, $m), "unexpected check-attr output: $line");
+            $effective[$m[1]][$m[2]] = $m[3];
+        }
+        $this->assertCount(count($paths), $effective);
+
+        // Never excluded or substituted: published PDFs, assets and every future legal archive file.
+        foreach (array_diff($paths, ['public/documents/Synthetic_source.doc', 'public/documents/Synthetic_source.docx', 'public/img/special/synthetic.psd']) as $path) {
+            $this->assertSame('unspecified', $effective[$path]['export-ignore'], "$path must stay in release archives");
+            $this->assertSame('unspecified', $effective[$path]['export-subst'], "$path must not be rewritten on export");
+        }
+        // Editable sources stay excluded.
+        foreach (['public/documents/Synthetic_source.doc', 'public/documents/Synthetic_source.docx', 'public/img/special/synthetic.psd'] as $path) {
+            $this->assertSame('set', $effective[$path]['export-ignore'], "$path must stay excluded");
+        }
+        // Exact-byte classification of legal artifacts.
+        foreach (array_slice($paths, 0, 5) as $path) {
+            $this->assertSame('set', $effective[$path]['binary'], $path);
+            $this->assertSame('unset', $effective[$path]['text'], $path);
+        }
+        $this->assertSame('set', $effective[$archive . 'versions/user-agreement/rev-0001/document.pdf']['binary']);
+        foreach ([$archive . 'registry.json', $archive . 'versions/user-agreement/rev-0001/document.pdf', $archive . 'versions/inquiry-consent-text/rev-0001/fragment.html'] as $path) {
+            $this->assertSame('unset', $effective[$path]['text'], "$path must never be converted");
+        }
+        // Nothing else is reclassified.
+        foreach (['public/img/logo.png', 'public/css/app.css', 'public/js/app.js', 'public/documents/.htaccess'] as $path) {
+            $this->assertSame('unspecified', $effective[$path]['text'], "$path keeps its existing line-ending behaviour");
+        }
     }
 
     public function test_other_editable_sources_under_public_are_known_and_reported(): void

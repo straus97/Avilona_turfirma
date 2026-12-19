@@ -6,3 +6,11 @@
 public/**/*.doc export-ignore
 public/**/*.docx export-ignore
 public/**/*.psd export-ignore
+
+# NOV-PUBLIC-LEGAL-01 S1-B / B1a: exact-byte handling for legal artifacts. These are binary / no-text-conversion
+# classifications only: they never exclude a file from `git archive` (no export-ignore or export-subst here), so
+# the published PDFs stay in release archives. They change no existing blob. The legal archive directory does not
+# exist yet; these rules apply to it when it is introduced.
+public/documents/*.pdf binary
+resources/legal-archive/** -text
+resources/legal-archive/**/*.pdf binary
