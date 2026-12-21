@@ -174,3 +174,17 @@ Documentation only. Earlier rows are not rewritten and no ID changes. Records: [
 | NF-06 | The recommendation matches the order shown in the scan | Kept as historical recommendation |
 | DR-11 | Owner reports the notification sent; delivery, acceptance and registry update unverified | **OPEN** |
 | DR-17 | Order evidence recorded; this record does not decide closure | **OPEN** |
+
+## 12. Update 2026-12-21 — B1b-V closure
+
+Documentation only. Earlier rows are not rewritten and no ID changes. The "S1-B is not authorized" wording of §8 and §9 is historical for B1a and B1b-V only; the rest of S1-B stays unauthorized. Record: [B1b-V closure](NOV-PUBLIC-LEGAL-01-b1bv-closure-2026-12-21.md).
+
+Nine technical decisions were approved for B1b-V and are recorded in [closure §3](NOV-PUBLIC-LEGAL-01-b1bv-closure-2026-12-21.md). They are technical contracts of an offline verifier; they are not new DR items and they resolve none.
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | B1b-V (`582fff6b`) checks append-only registry history, Europe/Moscow date rules and a last-published baseline taken as a technical trust model. No publication ledger or procedure exists. It decides nothing about legal approval authority, actual publication dates, approval references, legal wording, retention terms or master-document handling | **OPEN** |
+| DR-09 | No new evidence about earlier acceptances. B1b-V reads no historical data and resolves no historical hash | **Unresolved requirements OPEN** |
+| DR-11 / DR-17 | Not addressed by B1b-V; ORG-RKN-01 is unchanged by this record | **OPEN** |
+
+Retention decisions are not affected. B2-A is **PROPOSED, not authorized** ([closure §10](NOV-PUBLIC-LEGAL-01-b1bv-closure-2026-12-21.md)). Production **NOT DEPLOYED / NO-GO**.

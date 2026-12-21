@@ -4,6 +4,8 @@
 
 *Update 2026-11-25:* the statements below that S1 / S1-A are unauthorized or that nothing was executed are historical; for S1-A they are superseded by §9. S1-B and S2–S9 remain unauthorized.
 
+*Update 2026-12-21:* "S1-B remains unauthorized" is now historical for the B1a and B1b-V parts only, which are implemented and pushed; see §10. The rest of S1-B and S2–S9 remain unauthorized.
+
 Evidence labels: see the decision register §1. §8 (added 2026-11-25) records owner decisions and evidence as well as proposals, under its own labels.
 
 ## 1. Current state (`VERIFIED_IN_REPO`, read-only)
@@ -218,3 +220,20 @@ These are technical recommendations, **not** owner-confirmed decisions. The spli
 Inputs for the S1-B design, found in the implemented code: the unchanged release manifest does not include `resources/legal-archive`; `effective_from` is not compared with a clock; older fragment versions would link to the current public PDF paths; no cross-revision history check exists yet.
 
 The owner-confirmed scope adjustment (§8.1) is unchanged. S1 stays **OPEN**; R-LG2 and DR-08 stay **OPEN**; nothing is legally approved.
+
+## 10. Update 2026-12-21 — B1a and B1b-V implemented; prerequisites still open
+
+**Documentation only.** §8 and §9 are kept as written at the time. Evidence: [B1a closure](NOV-PUBLIC-LEGAL-01-b1a-closure-2026-12-19.md) (`b27157ac`) and [B1b-V closure](NOV-PUBLIC-LEGAL-01-b1bv-closure-2026-12-21.md) (`582fff6b`). This supersedes, for B1a and B1b-V only, the "`PROPOSED`, not authorized" row of §9 for the S1-B contract.
+
+| Prerequisite or design input | State after B1b-V |
+|---|---|
+| Prepared (not yet activated) registry state and its package verification | **Implemented** (B1a), synthetic data only |
+| History comparison between exact revisions (§8.6; §9 "no cross-revision history check exists yet") | **Implemented as an offline check** (B1b-V, H1–H6); not wired into the builder or any runtime |
+| Externally held hash pins (§8.6) | Required as operator-supplied inputs of the verifier. **No ledger or pinning procedure is implemented**; no first real pin exists |
+| `effective_from` compared with a clock (§9) | In the offline history check only (Europe/Moscow date); not at runtime or in the release builder |
+| Release manifest includes `resources/legal-archive` | **Not done**; manifest unchanged |
+| Historical link rendering of older fragment versions (§9) | **Unchanged** |
+| §8.6 S1-B integration: approved documents, real registry and archive, runtime rendering, mandatory package validation, removal of `NOT_ACTIVE` | **Not implemented, not authorized** |
+| Evidence C (§8.3) | `PENDING`, **not authorized** |
+
+The next step is a separate B1b-R planning and authorization review only; no B1b-R implementation is authorized. B1c and B2-P are not authorized, B2-A is `PROPOSED` and not authorized, and S2–S9 are individually not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.
