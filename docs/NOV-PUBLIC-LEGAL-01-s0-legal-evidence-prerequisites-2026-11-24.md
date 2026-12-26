@@ -6,6 +6,8 @@
 
 *Update 2026-12-21:* "S1-B remains unauthorized" is now historical for the B1a and B1b-V parts only, which are implemented and pushed; see §10. The rest of S1-B and S2–S9 remain unauthorized.
 
+*Update 2026-12-27:* the B1b-R current-consent loader is also implemented and pushed; see §11. It is not wired into the application.
+
 Evidence labels: see the decision register §1. §8 (added 2026-11-25) records owner decisions and evidence as well as proposals, under its own labels.
 
 ## 1. Current state (`VERIFIED_IN_REPO`, read-only)
@@ -237,3 +239,25 @@ The owner-confirmed scope adjustment (§8.1) is unchanged. S1 stays **OPEN**; R-
 | Evidence C (§8.3) | `PENDING`, **not authorized** |
 
 The next step is a separate B1b-R planning and authorization review only; no B1b-R implementation is authorized. B1c and B2-P are not authorized, B2-A is `PROPOSED` and not authorized, and S2–S9 are individually not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.
+
+## 11. Update 2026-12-27 — B1b-R current-consent loader; prerequisites still open
+
+**Documentation only.** §8–§10 are kept as written at the time. Evidence: [B1b-R closure](NOV-PUBLIC-LEGAL-01-b1br-closure-2026-12-27.md) (`fc6c52f5`).
+
+**Implementing a loader is not activating runtime rendering.** The loader exists in the application code and the release package, but nothing calls it: the consent page is still the existing Blade view, and no legal archive exists.
+
+| Prerequisite or design input | State after B1b-R |
+|---|---|
+| Loader with current-version resolution (§8.6; §10) | **Implemented, unwired**: current consent text only, from a supplied archive root, verified against a supplied registry pin; synthetic data only |
+| `effective_from` compared with a clock (§9, §10) | Now in the offline history check **and** in the unwired loader (Europe/Moscow date of an injected instant). Still not in any active runtime path or in the release builder |
+| Invalid archive content (§8.6) | The loader fails closed with a fixed reason code. The visitor-facing error, class-only log and HTTP mapping are **not implemented** |
+| Real archive and registry, approved documents | **Not created, not approved** |
+| Externally held hash pins and their provenance | **Unresolved**: no ledger or pinning procedure; no first real pin |
+| Runtime wiring and versioned rendering of the consent page | **Not implemented, not authorized** |
+| Historical reconstruction and historical link rendering (§8.9, §9) | **Unresolved**; the loader renders no historical version and links keep pointing to the mutable public paths |
+| Public PDF equality at runtime (§8.6) | Not checked by the loader; stays a test and package-gate duty |
+| Mandatory active package validation and removal of `NOT_ACTIVE` | **Not done, not authorized** |
+| Release manifest includes `resources/legal-archive` | **Not done**; manifest unchanged |
+| Evidence C (§8.3) | `PENDING`, **not authorized** |
+
+After the B1b-R documentation closure and a verified Project Sources refresh, the next legal work is a separate planning and authorization review of the remaining S1-B scope; nothing further is authorized here. B1c and B2-P are not authorized, B2-A is `PROPOSED` and not authorized, and S2–S9 are individually not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.

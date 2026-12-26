@@ -188,3 +188,17 @@ Nine technical decisions were approved for B1b-V and are recorded in [closure §
 | DR-11 / DR-17 | Not addressed by B1b-V; ORG-RKN-01 is unchanged by this record | **OPEN** |
 
 Retention decisions are not affected. B2-A is **PROPOSED, not authorized** ([closure §10](NOV-PUBLIC-LEGAL-01-b1bv-closure-2026-12-21.md)). Production **NOT DEPLOYED / NO-GO**.
+
+## 13. Update 2026-12-27 — B1b-R closure
+
+Documentation only. Earlier rows and updates are not rewritten and no ID changes. The "S1-B is not authorized" wording of §8 and §9 is historical for B1a, B1b-V and B1b-R only; the rest of S1-B stays unauthorized. Record: [B1b-R closure](NOV-PUBLIC-LEGAL-01-b1br-closure-2026-12-27.md).
+
+Ten technical decisions, D1–D10, were approved for B1b-R and are recorded in [closure §3](NOV-PUBLIC-LEGAL-01-b1br-closure-2026-12-27.md). They are technical contracts of an unwired loader; they are **not** new DR items and they resolve none. D1–D10 are a separate numbering from DR-01…DR-18.
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | B1b-R (`fc6c52f5`) reads the version named by the last activation and rejects the whole load if any activation is future-dated in Europe/Moscow. It requires a registry pin whose provenance is not established. It decides nothing about legal approval authority, actual publication dates, approval references, legal wording, retention terms or master-document handling | **OPEN** |
+| DR-09 | No new evidence about earlier acceptances. B1b-R renders the current consent version only, reads no historical data and resolves no historical hash | **Unresolved requirements OPEN** |
+| DR-11 / DR-17 | Not addressed by B1b-R; ORG-RKN-01 is unchanged by this record | **OPEN** |
+
+Retention decisions are not affected. B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
