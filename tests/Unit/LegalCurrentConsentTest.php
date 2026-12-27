@@ -908,7 +908,9 @@ class LegalCurrentConsentTest extends TestCase
                     continue;
                 }
                 $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
-                if ($relative === 'app/Services/Legal/LegalCurrentConsent.php') {
+                // S1B-RT-PREP-01: the unwired page-response component is the loader's one permitted consumer.
+                if (in_array($relative, ['app/Services/Legal/LegalCurrentConsent.php',
+                    'app/Services/Legal/LegalConsentPageResponse.php'], true)) {
                     continue;
                 }
                 if (str_contains((string) file_get_contents($file->getPathname()), 'LegalCurrentConsent')) {
