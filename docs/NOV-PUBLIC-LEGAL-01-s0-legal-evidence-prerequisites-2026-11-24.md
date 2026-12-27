@@ -261,3 +261,26 @@ The next step is a separate B1b-R planning and authorization review only; no B1b
 | Evidence C (§8.3) | `PENDING`, **not authorized** |
 
 After the B1b-R documentation closure and a verified Project Sources refresh, the next legal work is a separate planning and authorization review of the remaining S1-B scope; nothing further is authorized here. B1c and B2-P are not authorized, B2-A is `PROPOSED` and not authorized, and S2–S9 are individually not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.
+
+## 12. Update 2026-12-27 — Evidence C accepted and S1B-RT-PREP-01 implemented; prerequisites still open
+
+**Documentation only.** §8–§11 are kept as written at the time. Evidence: [S1B-RT-PREP-01 closure](NOV-PUBLIC-LEGAL-01-s1b-rt-prep-01-closure-2026-12-27.md) (`58109b43`). This supersedes the "Evidence C `PENDING`" statements of §9–§11.
+
+**Preparing a page response is not serving it.** The new component and its two views are in the application code and the release package, but nothing calls them: the consent page is still the existing Blade view, and no legal archive exists.
+
+| Prerequisite or design input | State after S1B-RT-PREP-01 |
+|---|---|
+| Evidence C (§8.3): before-change rendering baseline of the consent page | **Accepted** (S1B-EC-01). LF committed-source basis, not CRLF release parity; no browser or deployed-site evidence |
+| Versioned rendering of verified consent content (§11) | **Implemented, unwired**, synthetic data only |
+| Visitor-facing failure handling (§8.6, §11) | **Implemented, unwired**: generic 503 with `no-store`, no legal fallback, class-only log |
+| Explicit asset root for legal links | Component uses the loader's validated root; no production value; shared-layout links unchanged |
+| Runtime wiring of the consent route and trust-input provision | **Not implemented, not authorized** |
+| Real archive and registry, approved documents | **Not created, not approved** |
+| Externally held hash pins, publication ledger (T01, T05) | **Unresolved**: no pin, ledger or procedure |
+| Archive not writable by the web application (T03) | **Not implemented, not verified** |
+| Mandatory active package validation and removal of `NOT_ACTIVE` (T10) | **Not done** |
+| Synthetic rehearsal before activation (T12) | **Not performed** |
+| Coordinated activation of all six documents (T13) | **Not performed, not authorized** |
+| Historical reconstruction and historical link rendering (§8.9, §9) | **Unresolved** |
+
+The next proposed step, after this documentation closure, is a separate planning and authorization review of the remaining synthetic package-validation / builder-composition scope and of the rehearsal prerequisites; nothing further is authorized here. B1c, B2-P and S2–S9 are not authorized, and B2-A is `PROPOSED` and not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.

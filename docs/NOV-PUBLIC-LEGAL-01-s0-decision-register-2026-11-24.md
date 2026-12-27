@@ -202,3 +202,33 @@ Ten technical decisions, D1–D10, were approved for B1b-R and are recorded in [
 | DR-11 / DR-17 | Not addressed by B1b-R; ORG-RKN-01 is unchanged by this record | **OPEN** |
 
 Retention decisions are not affected. B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
+
+## 14. Update 2026-12-27 — S1B-RT-PREP-01 closure and technical decisions T01–T13
+
+Documentation only. Earlier rows and updates are not rewritten and no ID changes. The "B2-A stays PROPOSED" statement of §13 stays valid; its "S1-B is not authorized" wording is historical for B1a, B1b-V, B1b-R and S1B-RT-PREP-01 only, and the rest of S1-B stays unauthorized. S1B-PLAN-01 and Evidence C (S1B-EC-01) are independently accepted; S1B-RT-PREP-01 is implemented and pushed at `58109b43`. Record: [S1B-RT-PREP-01 closure](NOV-PUBLIC-LEGAL-01-s1b-rt-prep-01-closure-2026-12-27.md).
+
+The owner explicitly approved the technical decisions **T01–T13** (`OWNER_APPROVED`). They are **not** DR items, they resolve none, and they are numbered separately from DR-01…DR-18 and from D1–D10 of §13. Approval is not implementation:
+
+| ID | Approved technical decision | State |
+|---|---|---|
+| T01 | Independent registry pin, outside Git, per release | Required by code as an argument; no real pin or procedure — unresolved |
+| T02 | Future archive under `resources/legal-archive/`, outside `public/` | Not implemented |
+| T03 | The web application must not be able to write to the archive | Not implemented |
+| T04 | Explicit validated asset root; legal document links independent of an untrusted request `Host` | Implemented for legal links, unwired |
+| T05 | External owner-controlled publication ledger | Not implemented |
+| T06 | Render only consent content verified by `LegalCurrentConsent` | Implemented, unwired |
+| T07 | Generic HTTP 503 when verified consent is unavailable | Implemented, unwired |
+| T08 | No stale, static, previous-version or unverified legal fallback | Implemented, unwired |
+| T09 | Class-only failure logging, without exception details or traces | Implemented, unwired |
+| T10 | Mandatory active archive package validation after activation | Not implemented (`legal_archive=NOT_ACTIVE`) |
+| T11 | Append-only version and activation history | Offline history check only (B1b-V), not wired |
+| T12 | Synthetic rehearsal before actual activation | Not performed |
+| T13 | Coordinated initial activation of all six legal documents | Not performed, not authorized |
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | T01–T13 and S1B-RT-PREP-01 decide nothing about legal approval authority, actual approved revisions, approval references, legal effective dates, retention terms or master-document handling | **OPEN** |
+| DR-09 | No new evidence about earlier acceptances. Historical acceptance reconstruction is not addressed | **Unresolved requirements OPEN** |
+| DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
+
+Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
