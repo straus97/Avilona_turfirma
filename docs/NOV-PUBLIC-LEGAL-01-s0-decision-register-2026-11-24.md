@@ -232,3 +232,17 @@ The owner explicitly approved the technical decisions **T01–T13** (`OWNER_APPR
 | DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
 
 Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
+
+## 15. Update 2026-12-29 — S1B-PKG-PREP-01 closure
+
+Documentation only. Earlier rows and updates are not rewritten and no ID changes. The "S1-B is not authorized" wording of §8 and §9 is historical for B1a, B1b-V, B1b-R, S1B-RT-PREP-01 and S1B-PKG-PREP-01 only; the rest of S1-B stays unauthorized. S1B-PKG-PREP-01 is implemented and pushed at `3ed4ca2a`, unwired. Record: [S1B-PKG-PREP-01 closure](NOV-PUBLIC-LEGAL-01-s1b-pkg-prep-01-closure-2026-12-29.md).
+
+The owner explicitly approved (`OWNER_APPROVED`) **S1B-PKG-PLAN-01 option B** with **validation scope 2(b)**: exactly two new files, no existing file modification, and **no** synthetic rehearsal mechanism. As implemented, the scope is the unchanged package check, then an independent registry pin, then no future-dated activation; there is no history verification. These are technical decisions: they are **not** DR items and they resolve none. The planning clarifications F01–F04 are not DR items either.
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | The stage checks a supplied pin and activation dates. It decides nothing about legal approval authority, actual approved revisions, approval references, legal effective dates, retention terms or master-document handling; pin and instant provenance are not established | **OPEN** |
+| DR-09 | No new evidence about earlier acceptances. Historical acceptance reconstruction is not addressed | **Unresolved requirements OPEN** |
+| DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
+
+T01–T13 (§14) are unchanged; T10 stays not implemented. Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.

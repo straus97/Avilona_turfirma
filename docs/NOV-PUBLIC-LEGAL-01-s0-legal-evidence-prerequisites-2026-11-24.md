@@ -284,3 +284,24 @@ After the B1b-R documentation closure and a verified Project Sources refresh, th
 | Historical reconstruction and historical link rendering (§8.9, §9) | **Unresolved** |
 
 The next proposed step, after this documentation closure, is a separate planning and authorization review of the remaining synthetic package-validation / builder-composition scope and of the rehearsal prerequisites; nothing further is authorized here. B1c, B2-P and S2–S9 are not authorized, and B2-A is `PROPOSED` and not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.
+
+## 13. Update 2026-12-29 — S1B-PKG-PREP-01 offline build stage; prerequisites still open
+
+**Documentation only.** §8–§12 are kept as written at the time. Evidence: [S1B-PKG-PREP-01 closure](NOV-PUBLIC-LEGAL-01-s1b-pkg-prep-01-closure-2026-12-29.md) (`3ed4ca2a`).
+
+**Preparing a build stage is not integrating it.** The stage is a release script with its test; the builder and manifest are unchanged, neither new file is packaged, and no legal archive exists.
+
+| Prerequisite or design input | State after S1B-PKG-PREP-01 |
+|---|---|
+| Package check composed with an independent registry pin and a future-activation rejection (Europe/Moscow), from one TAR pass | **Implemented, unwired**, synthetic data only |
+| `effective_from` compared with a clock (§9–§11) | Now also in the unwired build stage (supplied instant). Still not in the release builder or any active runtime path |
+| Byte-exact handling of legal artifacts through `git archive` (`-text` rules) | Exercised in a disposable synthetic repository, including the negative control |
+| Composition with the general package validator | Contract documented and tested against a recording stub only |
+| Production builder integration, dependency loading, mandatory active validation and removal of `NOT_ACTIVE` (T10) | **Not done, not authorized** |
+| Runtime wiring of the consent route | **Not implemented, not authorized** |
+| Provenance of the pin and of the instant; publication ledger (T01, T05) | **Unresolved** |
+| History verification inside the build stage | **Not included** by the approved scope; the offline B1b-V check stays unwired |
+| Synthetic rehearsal before activation (T12) | **Not performed, not authorized**; its mechanism is undecided |
+| Real archive and registry, approved documents, coordinated activation (T13) | **Not created, not approved, not authorized** |
+
+Builder integration, runtime wiring, synthetic rehearsal, actual legal approval and real activation are separate gates, none authorized. After the documentation commit, push and a verified Project Sources refresh, the next legal work is a separate **read-only** planning and authorization review of the remaining S1-B scope; nothing further is authorized here. B1c, B2-P and S2–S9 are not authorized, and B2-A is `PROPOSED` and not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.
