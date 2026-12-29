@@ -1,5 +1,6 @@
 {
   "_comment": "NOV-PUBLIC-03B-L3. Fail-closed allowlist for the public-only release package. Anything not matched by an allow rule is rejected by the validator, even if git archive emitted it. archive_pathspecs are git pathspecs relative to the repo root.",
+  "legal_archive": "NOT_ACTIVE",
   "archive_pathspecs": [
     "artisan",
     "composer.json",
