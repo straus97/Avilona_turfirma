@@ -21,7 +21,7 @@ require_once dirname(__DIR__, 2) . '/scripts/release/legal-build-stage.php';
  */
 class LegalBuildStageTest extends TestCase
 {
-    /** The builder's content-scan limit, which is also the reader's maximum (checked in the unwired test). */
+    /** The builder's content-scan limit, which is also the reader's maximum (checked in the wiring test). */
     private const CONTENT_LIMIT = 2_000_000;
     private const DAY = '2031-02-03';
     private const NOON = '2031-02-03T12:00:00+03:00';
@@ -224,16 +224,16 @@ class LegalBuildStageTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------------------------- 5. unwired boundary
+    // ------------------------------------------------------------------------------------- 5. wiring boundary
 
-    public function test_the_stage_is_pure_and_not_wired_into_the_builder(): void
+    public function test_the_stage_is_pure_and_referenced_only_by_the_builder(): void
     {
         $root = dirname(__DIR__, 2);
         $strip = static fn (string $source): string => (string) preg_replace('~/\*.*?\*/|//[^\n]*~s', '', $source);
         $builder = (string) file_get_contents("$root/scripts/release/build-public-package.php");
         $builderCode = $strip($builder);
 
-        // Nothing loads or names the stage: not the builder, not the application, not another script.
+        // Only the builder loads the stage: nothing in the application and no other script loads or names it.
         $referencing = [];
         foreach (['app', 'routes', 'resources/views', 'config', 'bootstrap', 'database', 'scripts'] as $directory) {
             $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$root/$directory", \FilesystemIterator::SKIP_DOTS));
@@ -246,9 +246,9 @@ class LegalBuildStageTest extends TestCase
                 }
             }
         }
-        // Only the component names itself; finding it also shows that the scan does see matches.
-        $this->assertSame([self::COMPONENT], $referencing);
-        $this->assertDoesNotMatchRegularExpression('/LegalBuildStage|legal-build-stage/', $builder);
+        // Exactly the component itself and the builder; finding them also shows that the scan does see matches.
+        sort($referencing, SORT_STRING);
+        $this->assertSame(['scripts/release/build-public-package.php', self::COMPONENT], $referencing);
         $this->assertDoesNotMatchRegularExpression('/LegalBuildStage|legal-build-stage/',
             (string) file_get_contents("$root/public/index.php"));
 

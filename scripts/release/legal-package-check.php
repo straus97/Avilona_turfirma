@@ -2,9 +2,10 @@
 /**
  * NOV-PUBLIC-LEGAL-01 S1-A: active legal-package verification foundation.
  *
- * NOT wired into scripts/release/build-public-package.php: in S1-A there is no application legal registry and
- * the builder reports legal_archive=NOT_ACTIVE. This component is exercised only by unit tests with synthetic
- * archives. S1-B (separately authorized) replaces the builder's NOT_ACTIVE branch with this verification.
+ * scripts/release/build-public-package.php does not use this file directly: for a commit whose manifest declares
+ * legal_archive "ACTIVE" it reaches the active verification through its legal build stage, inside the builder's
+ * own single TAR pass. The committed manifest declares "NOT_ACTIVE" and there is no application legal registry,
+ * so no build of this repository runs it today. The offline candidate verifier uses it separately.
  *
  * Including this file declares LegalPackageCheck and loads its dependencies; nothing runs. It needs neither
  * the Composer autoloader nor a Laravel bootstrap.

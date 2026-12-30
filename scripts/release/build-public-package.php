@@ -3,8 +3,12 @@
  * NOV-PUBLIC-03B-L3: reproducible, fail-closed public-only release package.
  * NOV-PUBLIC-LEGAL-01 S1-A: single-revision manifest, legal_archive=NOT_ACTIVE guard, strict TAR reading,
  * checked and non-overwriting output.
+ * NOV-PUBLIC-LEGAL-01 S1-B: explicit legal archive state and mandatory legal composition when ACTIVE.
  *
  *   php scripts/release/build-public-package.php --out=<dir outside repo> [--rev=HEAD]
+ *       [--legal-registry-sha256=<sha256>]
+ *
+ * Only these options, each at most once and only as --name=value; anything else is rejected.
  *
  * Source is ONLY `git archive <commit>` limited to the manifest allowlist, so the working tree
  * (.env, logs, QA output, vendor, untracked files) can never leak in. The commit is resolved first; the
@@ -14,11 +18,25 @@
  * byte-reproducible for a given commit (git archive uses the commit time; gzip header mtime is 0).
  * Local only: no network, no server.
  *
- * Legal archive (S1-A): no application legal registry exists. The selected commit's tree must contain
- * nothing at or below resources/legal-archive (in any letter case or Windows-equivalent spelling, whether or
- * not the manifest or export-ignore would package it); the build reports legal_archive=NOT_ACTIVE. A
- * successful package proves packaging integrity only — not legal approval, legal versioning or deployment
- * readiness. S1-B replaces this branch with mandatory verification (scripts/release/legal-package-check.php).
+ * Legal archive: the manifest of the selected commit must declare "legal_archive" as "NOT_ACTIVE" or "ACTIVE".
+ * There is no default, no derivation from the tree and no override; a revision without the field is refused.
+ * The manifest lists are checked against the state and never changed here.
+ *
+ * NOT_ACTIVE: no pathspec or allow rule may name resources/legal-archive, no registry pin is accepted, and the
+ * selected commit's tree must contain nothing at or below resources/legal-archive (in any letter case or
+ * Windows-equivalent spelling, whether or not the manifest or export-ignore would package it). The build
+ * reports legal_archive=NOT_ACTIVE.
+ *
+ * ACTIVE: the manifest must name the archive by exactly one pathspec and one allow rule, and
+ * --legal-registry-sha256 must supply the registry pin from outside the candidate. Below the archive root the
+ * commit tree may hold only 040000 trees and 100644 blobs; its file set must equal the archived one. The legal
+ * stage (scripts/release/legal-build-stage.php) reads the same single TAR pass after the general checks of each
+ * entry; both must pass before anything is compressed. The build reports legal_archive=ACTIVE and the verified
+ * registry hash.
+ *
+ * A successful package proves packaging integrity only — not legal approval, legal versioning, activation,
+ * release authorization or deployment readiness. The NOT_ACTIVE path is transitional: the future activation
+ * change set must remove it.
  *
  * Outputs: <base>.files.txt, <base>.tar.gz.sha256 and, last, <base>.tar.gz. Existing outputs are never
  * overwritten or deleted; every file is first written as an exclusively created *.partial, verified, then
@@ -34,9 +52,15 @@
  */
 declare(strict_types=1);
 
-require __DIR__ . '/read-tar.php';
+use App\Services\Legal\LegalArchiveException;
+
+require_once __DIR__ . '/read-tar.php';
 
 const LEGAL_ARCHIVE_PATH = 'resources/legal-archive';
+const LEGAL_ARCHIVE_ALLOW_RULE = '^resources/legal-archive/';
+const LEGAL_STATE_NOT_ACTIVE = 'NOT_ACTIVE';
+const LEGAL_STATE_ACTIVE = 'ACTIVE';
+const USAGE = 'usage: --out=<dir outside the repository> [--rev=HEAD] [--legal-registry-sha256=<sha256>]';
 const MANIFEST_PATH = 'scripts/release/public-package-manifest.json';
 const SCAN_LIMIT = 2_000_000;
 const COPY_CHUNK = 1 << 20;
@@ -226,11 +250,63 @@ function regex_match(string $pattern, string $subject): bool
     return $r === 1;
 }
 
+/**
+ * Strict --name=value arguments. Nothing is ignored or guessed, and no rejected argument is echoed.
+ *
+ * @param list<string> $arguments
+ * @return array<string, string>
+ */
+function parse_arguments(array $arguments): array
+{
+    $options = [];
+    foreach ($arguments as $argument) {
+        if (preg_match('/^--(out|rev|legal-registry-sha256)=(.+)$/sD', $argument, $m) !== 1) {
+            fail('unknown, malformed or empty argument; ' . USAGE);
+        }
+        if (isset($options[$m[1]])) {
+            fail("repeated argument --{$m[1]}; " . USAGE);
+        }
+        $options[$m[1]] = $m[2];
+    }
+    if (! isset($options['out'])) {
+        fail(USAGE);
+    }
+
+    return $options;
+}
+
+function names_legal_archive(string $value): bool
+{
+    return str_contains(strtolower(str_replace('\\', '', $value)), 'legal-archive');
+}
+
+/** The committed lists must agree with the committed state; they are never completed or repaired here. */
+function assert_legal_lists(array $m): void
+{
+    $naming = static fn (array $values): array => array_values(array_filter($values, 'names_legal_archive'));
+    $pathspecs = $naming($m['archive_pathspecs']);
+    $rules = $naming($m['allow_regex']);
+    if ($m['legal_archive'] === LEGAL_STATE_NOT_ACTIVE) {
+        if ($pathspecs !== [] || $rules !== []) {
+            fail('manifest with legal_archive=NOT_ACTIVE must not name ' . LEGAL_ARCHIVE_PATH . ' in a pathspec or allow rule');
+        }
+
+        return;
+    }
+    $others = array_merge($m['required_files'], $m['forbidden_path_regex'], $m['allowed_dotfile_basenames'],
+        array_values($m['content_scan_regex']));
+    if ($pathspecs !== [LEGAL_ARCHIVE_PATH] || $rules !== [LEGAL_ARCHIVE_ALLOW_RULE] || $naming($others) !== []) {
+        fail('manifest with legal_archive=ACTIVE must name the archive exactly by the pathspec ' . LEGAL_ARCHIVE_PATH
+            . ' and the allow rule ' . LEGAL_ARCHIVE_ALLOW_RULE . ', and nowhere else');
+    }
+}
+
 /** Manifest from the selected commit, with every field and regex checked before use. */
 function load_manifest(string $sha): array
 {
+    $raw = git_output(['cat-file', 'blob', "$sha:" . MANIFEST_PATH], MAX_MANIFEST_BYTES);
     try {
-        $m = json_decode(git_output(['cat-file', 'blob', "$sha:" . MANIFEST_PATH], MAX_MANIFEST_BYTES), true, 64, JSON_THROW_ON_ERROR);
+        $m = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
     } catch (JsonException) {
         fail('manifest at the selected commit is not valid JSON');
     }
@@ -266,6 +342,14 @@ function load_manifest(string $sha): array
             fail("manifest content_scan_regex '$label' is invalid");
         }
     }
+    // json_decode silently keeps the last of duplicate keys, so the raw text is checked: exactly one literal
+    // key, and no \u escape that could spell a second one differently.
+    if (str_contains($raw, '\u') || substr_count($raw, '"legal_archive"') !== 1
+        || ! in_array($m['legal_archive'] ?? null, [LEGAL_STATE_NOT_ACTIVE, LEGAL_STATE_ACTIVE], true)) {
+        fail('manifest at the selected commit must declare "legal_archive" exactly once, without \u escapes, as '
+            . '"' . LEGAL_STATE_NOT_ACTIVE . '" or "' . LEGAL_STATE_ACTIVE . '"');
+    }
+    assert_legal_lists($m);
 
     return $m;
 }
@@ -278,21 +362,43 @@ function legal_archive_collides(string $path): bool
     return $key === LEGAL_ARCHIVE_PATH || str_starts_with($key, LEGAL_ARCHIVE_PATH . '/');
 }
 
+/** ACTIVE only: the exact archive root, real directories and plain files; everything else is rejected. */
+function record_legal_tree_entry(string $kind, string $path, array &$legal): void
+{
+    if ($path !== LEGAL_ARCHIVE_PATH && ! str_starts_with($path, LEGAL_ARCHIVE_PATH . '/')) {
+        fail('alias of ' . LEGAL_ARCHIVE_PATH . ' in the selected commit: ' . ReleaseTarReader::describe($path));
+    }
+    if ($kind === '040000 tree') {
+        $legal['dir'][$path] = true;
+    } elseif ($kind === '100644 blob' && $path !== LEGAL_ARCHIVE_PATH) {
+        $legal['file'][$path] = true;
+    } else {
+        fail("legal archive entry must be a directory or a regular non-executable file, found $kind: "
+            . ReleaseTarReader::describe($path));
+    }
+}
+
 /**
- * One tree record: no legal archive entry, and below resources/ only paths that satisfy the shared archive
- * path rules, so that no ambiguous spelling can stand in for the future archive directory.
+ * One tree record. Legal archive entries are rejected when $legal is null (NOT_ACTIVE) and inventoried
+ * otherwise. Below resources/ only paths that satisfy the shared archive path rules are accepted, so that no
+ * ambiguous spelling can stand in for the archive directory.
+ *
+ * @param array{file: array<string, true>, dir: array<string, true>}|null $legal
  */
-function inspect_tree_record(string $record): void
+function inspect_tree_record(string $record, ?array &$legal): void
 {
     $tab = strpos($record, "\t");
     if (strlen($record) > MAX_TREE_RECORD_BYTES || $tab === false || $tab === strlen($record) - 1
-        || ! regex_match('/^[0-7]{6} (blob|tree|commit) [0-9a-f]{40}(?:[0-9a-f]{24})?$/D', substr($record, 0, $tab))) {
+        || preg_match('/^([0-7]{6} (?:blob|tree|commit)) [0-9a-f]{40}(?:[0-9a-f]{24})?$/D', substr($record, 0, $tab), $m) !== 1) {
         fail('unexpected git ls-tree record for the selected commit');
     }
     $path = substr($record, $tab + 1);
     if (legal_archive_collides($path)) {
-        fail('legal_archive=NOT_ACTIVE forbids any entry at or below ' . LEGAL_ARCHIVE_PATH
-            . ' in the selected commit; found ' . ReleaseTarReader::describe($path));
+        if ($legal === null) {
+            fail('legal_archive=NOT_ACTIVE forbids any entry at or below ' . LEGAL_ARCHIVE_PATH
+                . ' in the selected commit; found ' . ReleaseTarReader::describe($path));
+        }
+        record_legal_tree_entry($m[1], $path, $legal);
     }
     $key = ReleaseTarReader::aliasKey($path);
     if ($key === 'resources' || str_starts_with($key, 'resources/')) {
@@ -304,10 +410,12 @@ function inspect_tree_record(string $record): void
 }
 
 /**
- * S1-A pre-activation guard over the selected commit's complete tree (not the manifest-limited archive).
- * The listing is processed record by record under fixed byte, record and record-length limits.
+ * The selected commit's complete tree (not the manifest-limited archive). The listing is processed record by
+ * record under fixed byte, record and record-length limits.
+ *
+ * @param array{file: array<string, true>, dir: array<string, true>}|null $legal see inspect_tree_record()
  */
-function assert_legal_archive_not_active(string $sha): void
+function walk_tree(string $sha, ?array &$legal): void
 {
     $listing = git_to_file(['ls-tree', '-r', '-t', '-z', '--full-tree', $sha]);
     $h = open_tracked($listing, 'rb');
@@ -338,7 +446,7 @@ function assert_legal_archive_not_active(string $sha): void
             if (++$records > MAX_TREE_RECORDS) {
                 fail('tree of the selected commit has more than ' . MAX_TREE_RECORDS . ' entries');
             }
-            inspect_tree_record($record);
+            inspect_tree_record($record, $legal);
         }
     }
     if (! close_tracked($h)) {
@@ -347,6 +455,39 @@ function assert_legal_archive_not_active(string $sha): void
     release_temp($listing);
     if ($buffer !== '' || $records === 0) {
         fail('unexpected git ls-tree output for the selected commit');
+    }
+}
+
+/** S1-A pre-activation guard: the commit holds no legal archive in any spelling. */
+function assert_legal_archive_not_active(string $sha): void
+{
+    $legal = null;
+    walk_tree($sha, $legal);
+}
+
+/** @return array{file: array<string, true>, dir: array<string, true>} the complete archive inventory of the commit */
+function active_legal_inventory(string $sha): array
+{
+    $legal = ['file' => [], 'dir' => []];
+    walk_tree($sha, $legal);
+    if (! isset($legal['dir'][LEGAL_ARCHIVE_PATH])) {
+        fail('legal_archive=ACTIVE requires the directory ' . LEGAL_ARCHIVE_PATH . ' in the selected commit');
+    }
+
+    return $legal;
+}
+
+/** Catches what export-ignore (from any attribute source) or a pathspec would silently add or drop. */
+function compare_legal_inventory(array $tree, array $archived, array &$problems): void
+{
+    foreach (array_keys(array_diff_key($tree['file'], $archived['file'])) as $path) {
+        add_problem($problems, "legal archive file in the commit but not in the archive: $path");
+    }
+    foreach (array_keys(array_diff_key($archived['file'], $tree['file'])) as $path) {
+        add_problem($problems, "legal archive file in the archive but not in the commit: $path");
+    }
+    foreach (array_keys(array_diff_key($archived['dir'], $tree['dir'])) as $path) {
+        add_problem($problems, "legal archive directory in the archive but not in the commit: $path");
     }
 }
 
@@ -529,14 +670,19 @@ function add_problem(array &$problems, string $message): void
     }
 }
 
-function validate_entry(array $manifest, array $entry, ?string $data, array &$problems, array &$files): void
+/** General checks of one entry. $legal is null when NOT_ACTIVE, else it collects the archived legal inventory. */
+function validate_entry(array $manifest, array $entry, ?string $data, array &$problems, array &$files, ?array &$legal): void
 {
     $p = $entry['relative'];
     if ($p === '') {
         return; // the archive root directory; the reader enforces that every entry lies below it
     }
     if (legal_archive_collides($p)) {
-        add_problem($problems, "legal archive path present while NOT_ACTIVE: $p");
+        if ($legal === null) {
+            add_problem($problems, "legal archive path present while NOT_ACTIVE: $p");
+        } else {
+            $legal[$entry['type']][$p] = true;
+        }
     }
     if ($entry['type'] === 'dir') {
         // directories carry no content; their paths were validated by the reader and must not be denied
@@ -579,15 +725,12 @@ function validate_entry(array $manifest, array $entry, ?string $data, array &$pr
 }
 
 try {
-    $opt = getopt('', ['out:', 'rev::']);
-    if (! isset($opt['out']) || ! is_string($opt['out']) || $opt['out'] === '') {
-        fail('usage: --out=<dir outside the repository> [--rev=HEAD]');
-    }
+    $opt = parse_arguments(array_slice($_SERVER['argv'] ?? [], 1));
     $rev = $opt['rev'] ?? 'HEAD';
-    if (! is_string($rev) || $rev === '' || str_starts_with($rev, '-') || strlen($rev) > 256
-        || regex_match('/[\x00-\x20\x7F]/', $rev)) {
+    if (str_starts_with($rev, '-') || strlen($rev) > 256 || regex_match('/[\x00-\x20\x7F]/', $rev)) {
         fail('invalid --rev');
     }
+    $pin = $opt['legal-registry-sha256'] ?? null;
     if (! function_exists('mb_convert_case') || ! function_exists('gzopen') || ! function_exists('inflate_init')) {
         fail('the mbstring and zlib extensions are required');
     }
@@ -603,7 +746,26 @@ try {
     }
     $short = substr($sha, 0, 12);
     $manifest = load_manifest($sha);
-    assert_legal_archive_not_active($sha);
+    $active = $manifest['legal_archive'] === LEGAL_STATE_ACTIVE;
+    if (! $active && $pin !== null) {
+        fail('legal_archive=NOT_ACTIVE does not accept --legal-registry-sha256');
+    }
+    if ($active && ($pin === null || ! regex_match('/^[0-9a-f]{64}$/D', $pin))) {
+        fail('legal_archive=ACTIVE requires --legal-registry-sha256=<64 lowercase hexadecimal characters>');
+    }
+
+    // The commit's complete tree; only an ACTIVE build loads the legal stage, with one instant for this archive.
+    $legalTree = null;
+    $legalArchived = null;
+    $stage = null;
+    if ($active) {
+        $legalTree = active_legal_inventory($sha);
+        $legalArchived = ['file' => [], 'dir' => []];
+        require_once __DIR__ . '/legal-build-stage.php';
+        $stage = new LegalBuildStage($pin, new DateTimeImmutable());
+    } else {
+        assert_legal_archive_not_active($sha);
+    }
 
     // 2. Output locations: outside the repository, nothing pre-existing is touched.
     $outDir = prepare_output_dir($opt['out'], $repo);
@@ -624,15 +786,17 @@ try {
     close_checked(create_exclusive($tar), $tar);
     release_temp(git_to_file(array_merge(['archive', '--format=tar', "--prefix=$base/", '-o', $tar, $sha, '--'], $manifest['archive_pathspecs'])));
 
-    // 4. Strict, streamed validation of every entry.
+    // 4. Strict, streamed validation of every entry: one pass, general checks first, then the legal stage.
     $problems = ['list' => [], 'total' => 0];
     $files = [];
     $archive = ReleaseTarReader::read($tar, [
         'prefix' => "$base/",
         'content_limit' => SCAN_LIMIT,
-        'want_content' => static fn (string $p, int $size): bool => ! regex_match(BINARY_EXTENSIONS, $p),
-        'visit' => static function (array $entry, ?string $data) use ($manifest, &$problems, &$files): void {
-            validate_entry($manifest, $entry, $data, $problems, $files);
+        'want_content' => static fn (string $p, int $size): bool => ! regex_match(BINARY_EXTENSIONS, $p)
+            || ($stage !== null && $stage->wantsContent($p, $size)),
+        'visit' => static function (array $entry, ?string $data) use ($manifest, &$problems, &$files, &$legalArchived, $stage): void {
+            validate_entry($manifest, $entry, $data, $problems, $files, $legalArchived);
+            $stage?->visit($entry, $data);
         },
     ]);
     if ($archive['global_comment'] !== $sha) {
@@ -643,11 +807,22 @@ try {
             add_problem($problems, "required file missing: $req");
         }
     }
+    if ($legalTree !== null) {
+        compare_legal_inventory($legalTree, $legalArchived, $problems);
+    }
     if ($problems['total'] > 0) {
         $shown = array_keys($problems['list']);
         $more = $problems['total'] - count($shown);
         fwrite(STDERR, implode("\n", $shown) . "\n" . ($more > 0 ? "... and $more more\n" : ''));
         fail($problems['total'] . ' validation problem(s)');
+    }
+    // The archive was read completely and passed the general checks; ACTIVE also requires legal verification.
+    $legalListing = "legal_archive NOT_ACTIVE\n";
+    $legalResult = 'legal_archive=NOT_ACTIVE';
+    if ($stage !== null) {
+        $registrySha256 = $stage->verify()['registry_sha256'];
+        $legalListing = "legal_archive ACTIVE\nlegal_registry_sha256 $registrySha256\n";
+        $legalResult = "legal_archive=ACTIVE legal_registry_sha256=$registrySha256";
     }
 
     // 5. Compress exactly the validated bytes and prove the round trip before anything is published.
@@ -660,7 +835,7 @@ try {
 
     // 6. Sidecars first, the package last.
     ksort($files, SORT_STRING);
-    write_partial("$list.partial", "commit $sha\nfiles " . count($files) . "\nlegal_archive NOT_ACTIVE\n" . implode("\n", array_keys($files)) . "\n");
+    write_partial("$list.partial", "commit $sha\nfiles " . count($files) . "\n" . $legalListing . implode("\n", array_keys($files)) . "\n");
     $hash = hash_file('sha256', $gzPartial);
     $bytes = filesize($gzPartial);
     if ($hash === false || $bytes === false) {
@@ -672,8 +847,8 @@ try {
     publish($gzPartial, $final);
 
     $GLOBALS['release_completed'] = true;
-    printf("OK commit=%s files=%d bytes=%d sha256=%s legal_archive=NOT_ACTIVE\n%s\n", $sha, count($files), $bytes, $hash, $final);
-} catch (ReleaseBuildFailure | ReleaseTarException $e) {
+    printf("OK commit=%s files=%d bytes=%d sha256=%s %s\n%s\n", $sha, count($files), $bytes, $hash, $legalResult, $final);
+} catch (ReleaseBuildFailure | ReleaseTarException | LegalArchiveException $e) {
     abort_build($e->getMessage());
 } catch (Throwable $e) {
     abort_build('unexpected ' . get_class($e) . ': ' . $e->getMessage());

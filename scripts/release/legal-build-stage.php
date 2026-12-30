@@ -1,8 +1,9 @@
 <?php
 /**
- * NOV-PUBLIC-LEGAL-01 S1-B / S1B-PKG-PREP-01: the legal stage a future release build may run beside its own
- * package validation. It is NOT wired into scripts/release/build-public-package.php: the builder keeps its
- * NOT_ACTIVE guard, the release manifest packages no legal archive and the application has none.
+ * NOV-PUBLIC-LEGAL-01 S1-B / S1B-PKG-PREP-01: the legal stage of a release build, run beside its own package
+ * validation. scripts/release/build-public-package.php loads it only when the manifest of the selected commit
+ * declares legal_archive "ACTIVE". The committed manifest declares "NOT_ACTIVE", packages no legal archive and
+ * the application has none, so no build of this repository runs it today.
  *
  * Including this file declares LegalBuildStage and loads its dependencies; nothing runs. It needs neither the
  * Composer autoloader nor a Laravel bootstrap, and it has no command-line entry point.
@@ -16,7 +17,7 @@
  * Steps 2 and 3 use the registry bytes delivered by that same pass. No file is read, there is no second pass and
  * no loose registry can be supplied.
  *
- * Caller contract (a future integration; nothing here enforces it):
+ * Caller contract (the builder's composition follows it; nothing here enforces it):
  *   - ask for an entry's content when the general selector OR wantsContent() does;
  *   - hand every entry, unfiltered, to the general visitor first and then to visit(), with the same arguments;
  *     an exception from either one aborts the build;
@@ -27,9 +28,10 @@
  *
  * Limits: the date rule is a consistency check of the current registry against one instant. It is NOT history
  * verification: nothing is compared with an earlier registry and there is no append-only, publication-day or
- * shared-first-activation-date rule. The pin proves consistency with the supplied value only; where the pin and
- * the instant come from is not established here. Success is not legal approval and does not authorize a
- * publication or a release.
+ * shared-first-activation-date rule. The pin proves consistency with the supplied value only; the builder takes
+ * it from its command line and the instant from the system clock, and how the pin is produced or approved is
+ * not established here. Success is not legal approval and does not authorize an activation, a publication or a
+ * release.
  */
 declare(strict_types=1);
 
