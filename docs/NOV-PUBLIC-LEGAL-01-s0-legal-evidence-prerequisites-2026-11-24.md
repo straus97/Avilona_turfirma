@@ -305,3 +305,25 @@ The next proposed step, after this documentation closure, is a separate planning
 | Real archive and registry, approved documents, coordinated activation (T13) | **Not created, not approved, not authorized** |
 
 Builder integration, runtime wiring, synthetic rehearsal, actual legal approval and real activation are separate gates, none authorized. After the documentation commit, push and a verified Project Sources refresh, the next legal work is a separate **read-only** planning and authorization review of the remaining S1-B scope; nothing further is authorized here. B1c, B2-P and S2–S9 are not authorized, and B2-A is `PROPOSED` and not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.
+
+## 14. Update 2026-12-30 — builder composition; prerequisites still open
+
+**Documentation only.** §8–§13 are kept as written at the time. Evidence: [builder composition closure](NOV-PUBLIC-LEGAL-01-s1b-builder-composition-closure-2026-12-30.md) (`235e1407`). This supersedes, for builder integration only, the "not done, not authorized" row of §13.
+
+**Composing the stage into the builder is not activating it.** The committed manifest declares `NOT_ACTIVE`, so no build of this repository loads the stage, and no legal archive exists.
+
+| Prerequisite or design input | State after the builder composition |
+|---|---|
+| Explicit `legal_archive` state in the selected revision's manifest | **Implemented**; committed value `NOT_ACTIVE`; no default or derived state |
+| Production builder integration and dependency loading | **Implemented**; tested with a copied builder in synthetic repositories |
+| Composition with the general package validator (§13) | One reader pass, general visitor first, then the legal stage; both must pass before compression |
+| Mandatory active validation (T10) | **Conditional** `ACTIVE` validation implemented and synthetically tested; **not** fully operationally complete |
+| `ACTIVE`-only activation contract (removal of the `NOT_ACTIVE` branch) | **Not done**; mandatory in a separately authorized activation change set |
+| `effective_from` compared with a clock | In the builder for `ACTIVE` only, one instant captured from the system clock; trusted time and publication-day procedure **unresolved** |
+| Registry pin | Required command-line option for `ACTIVE`; provenance and publication ledger (T01, T05) **unresolved** |
+| History verification inside the build | **Not added**; PREPARED baseline producer and verifier inputs unresolved |
+| Runtime wiring and runtime trust-input provision | **Not implemented, not authorized** |
+| Synthetic rehearsal before activation (T12) | **Not performed**; synthetic `ACTIVE` integration tests are not a rehearsal; the proposed mechanism is not implemented or authorized |
+| Real archive and registry, approved documents, coordinated activation (T13) | **Not created, not approved, not authorized** |
+
+Trusted pin provenance, trusted time, the baseline inputs, runtime wiring, preparation and acceptance of a rehearsal mechanism, rehearsal execution, legal approval, activation and publication, and deployment are separate gates. After the documentation commit, push and a verified Project Sources refresh and upload, the next legal work is a separate **read-only** planning and authorization review of the remaining S1-B scope; nothing further is authorized here. B1c, B2-P and S2–S9 are not authorized, and B2-A is `PROPOSED` and not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.

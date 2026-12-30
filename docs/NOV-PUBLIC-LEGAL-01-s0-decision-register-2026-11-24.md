@@ -246,3 +246,28 @@ The owner explicitly approved (`OWNER_APPROVED`) **S1B-PKG-PLAN-01 option B** wi
 | DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
 
 T01–T13 (§14) are unchanged; T10 stays not implemented. Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
+
+## 16. Update 2026-12-30 — S1-B builder composition closure
+
+Documentation only. Earlier rows and updates are not rewritten and no ID changes. The "S1-B is not authorized" wording of §8 and §9 is historical for B1a, B1b-V, B1b-R, S1B-RT-PREP-01, S1B-PKG-PREP-01 and the builder composition only; the rest of S1-B stays unauthorized. The builder composition is implemented and pushed at `235e1407`. Record: [builder composition closure](NOV-PUBLIC-LEGAL-01-s1b-builder-composition-closure-2026-12-30.md).
+
+The owner explicitly approved (`OWNER_APPROVED`) six technical decisions, the exact file scope and the optimized QA plan:
+
+1. An explicit `legal_archive` state is required in the selected revision's manifest.
+2. Revisions without that field are refused.
+3. The registry pin is an independent command-line option, with strict `--name=value` argument syntax.
+4. Two ordered application commits.
+5. The `NOT_ACTIVE` branch must be removed in a separately authorized future activation change set.
+6. Copied-production-builder integration tests in disposable synthetic Git repositories are authorized.
+
+These are technical decisions: they are **not** DR items and they resolve no legal decision.
+
+**T10 (supersedes the "not implemented" statements of §14 and §15).** Conditional mandatory `ACTIVE` validation is implemented in the production builder and tested with synthetic repositories. It is **not** fully operationally complete: the real archive is `NOT_ACTIVE`, and the `ACTIVE`-only activation contract, the real archive, actual pin provenance and publication authorization remain open. T01–T09 and T11–T13 are unchanged.
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | The composed builder checks a supplied pin and activation dates for an `ACTIVE` manifest; the committed manifest is `NOT_ACTIVE`. It decides nothing about legal approval authority, actual approved revisions, approval references, legal effective dates, retention terms or master-document handling; pin provenance and trusted time are not established | **OPEN** |
+| DR-09 | No new evidence about earlier acceptances. Historical acceptance reconstruction is not addressed | **Unresolved requirements OPEN** |
+| DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
+
+Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
