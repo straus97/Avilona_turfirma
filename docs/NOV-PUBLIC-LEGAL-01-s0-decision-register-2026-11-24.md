@@ -271,3 +271,17 @@ These are technical decisions: they are **not** DR items and they resolve no leg
 | DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
 
 Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
+
+## 17. Update 2026-12-31 — remaining S1-B scope: Gate 1–5 designs
+
+Documentation only. Earlier rows and updates are not rewritten and no ID changes. Canonical record: [remaining-scope design](NOV-PUBLIC-LEGAL-01-s1b-remaining-scope-design-2026-12-31.md).
+
+The owner approved (`OWNER_APPROVED`) the consolidated designs of `S1B-LEDGER-PLAN-01` with `FIX-01`, `S1B-TIME-PLAN-01`, `S1B-PREPARED-BASELINE-PLAN-01`, `S1B-RUNTIME-WIRING-PLAN-01` and `S1B-REHEARSAL-MECHANISM-PLAN-01`, which were independently reviewed (`REVIEWER_REPORTED`). Gates 1–5 are **DESIGN ACCEPTED**, not implemented and not closed; Gates 6–10 are open and unauthorized. These are technical designs: they are **not** DR items and they resolve none. The plan-local numbers (Gate 4 `D1–D10`, Gate 5 `G5-01…G5-12`) are separate from DR-01…DR-18 and from the B1b-R D1–D10 of §13.
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | The designs define how exact public bytes would be approved, recorded and pinned. No approval authority, approved revision, approval reference, effective date, retention term or master-document handling rule for legal purposes is established | **OPEN** |
+| DR-09 | No new evidence about earlier acceptances. Historical acceptance reconstruction is not addressed | **Unresolved requirements OPEN** |
+| DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
+
+T01 and T05 stay operationally open; T10 is not operationally complete. Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.

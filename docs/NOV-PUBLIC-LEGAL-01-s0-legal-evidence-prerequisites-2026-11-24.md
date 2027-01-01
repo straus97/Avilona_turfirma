@@ -327,3 +327,20 @@ Builder integration, runtime wiring, synthetic rehearsal, actual legal approval 
 | Real archive and registry, approved documents, coordinated activation (T13) | **Not created, not approved, not authorized** |
 
 Trusted pin provenance, trusted time, the baseline inputs, runtime wiring, preparation and acceptance of a rehearsal mechanism, rehearsal execution, legal approval, activation and publication, and deployment are separate gates. After the documentation commit, push and a verified Project Sources refresh and upload, the next legal work is a separate **read-only** planning and authorization review of the remaining S1-B scope; nothing further is authorized here. B1c, B2-P and S2–S9 are not authorized, and B2-A is `PROPOSED` and not authorized. S1 and S1-B stay **OPEN**; R-LG1–R-LG5, DR-08 and the unresolved DR-09 requirements stay **OPEN**; nothing is legally approved; production **NOT DEPLOYED / NO-GO**.
+
+## 15. Update 2026-12-31 — Gate 1–5 designs accepted; prerequisites still open
+
+**Documentation only.** §8–§14 are kept as written at the time. Canonical record: [remaining-scope design](NOV-PUBLIC-LEGAL-01-s1b-remaining-scope-design-2026-12-31.md).
+
+**An accepted design is not a met prerequisite.** Gates 1–5 are `OWNER_APPROVED` designs; nothing in them is implemented, operationally accepted or authorized for execution.
+
+| Prerequisite from §14 | Design state | Operational state |
+|---|---|---|
+| Registry pin provenance and publication ledger (T01, T05) | Gate 1 accepted | **Open**: no ledger, custody or first real pin |
+| Trusted time and publication-day procedure | Gate 2 accepted | **Open**: procedure not implemented; server time verification open |
+| PREPARED baseline producer and verifier inputs | Gate 3 accepted | **Open**: producer not implemented |
+| Runtime wiring and runtime trust inputs | Gate 4 accepted | **Open**: no wiring; asset-root value and consent submission during a legal-page 503 unresolved |
+| Synthetic rehearsal (T12) | Gate 5 mechanism design accepted | **Open**: no mechanism, execution not authorized (Gates 6–7) |
+| Legal approval, coordinated activation (T13), deployment | Not covered by the Gate 1–5 designs (Gates 8–10) | **Open, not authorized** |
+
+Legal preparation may proceed separately and in parallel. The owner requires ChatGPT-assisted legal research and drafting, with actual company approval of the exact documents; no legal approval or guarantee is claimed. S1 and S1-B stay **OPEN**; `legal_archive=NOT_ACTIVE`; R-LG1–R-LG5, DR-08, the unresolved DR-09 requirements and ORG-RKN-01 stay **OPEN**; B1c, B2-P, B2-A and S2–S9 are not authorized; BK-4A stays paused; production **NOT DEPLOYED / NO-GO**.
