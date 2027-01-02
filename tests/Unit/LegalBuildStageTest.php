@@ -233,7 +233,8 @@ class LegalBuildStageTest extends TestCase
         $builder = (string) file_get_contents("$root/scripts/release/build-public-package.php");
         $builderCode = $strip($builder);
 
-        // Only the builder loads the stage: nothing in the application and no other script loads or names it.
+        // Only the builder loads the stage. Nothing in the application and no other script loads or names it, except
+        // that the ledger checker lists its path, once, as a required tool identity.
         $referencing = [];
         foreach (['app', 'routes', 'resources/views', 'config', 'bootstrap', 'database', 'scripts'] as $directory) {
             $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$root/$directory", \FilesystemIterator::SKIP_DOTS));
@@ -246,11 +247,29 @@ class LegalBuildStageTest extends TestCase
                 }
             }
         }
-        // Exactly the component itself and the builder; finding them also shows that the scan does see matches.
+        // Exactly the component, the builder and the ledger checker; finding them also shows that the scan sees matches.
+        $ledger = 'scripts/release/legal-ledger-check.php';
         sort($referencing, SORT_STRING);
-        $this->assertSame(['scripts/release/build-public-package.php', self::COMPONENT], $referencing);
+        $this->assertSame(['scripts/release/build-public-package.php', self::COMPONENT, $ledger], $referencing);
         $this->assertDoesNotMatchRegularExpression('/LegalBuildStage|legal-build-stage/',
             (string) file_get_contents("$root/public/index.php"));
+
+        // In the ledger checker only that one metadata declaration may name the stage, in any letter case, and the
+        // file loads and evaluates nothing. These are source checks, not a proof against every dynamic execution.
+        $declaration = "private const BUILD_TOOLS = ['scripts/release/build-public-package.php', '"
+            . "scripts/release/legal-build-stage.php'];";
+        $ledgerSource = (string) file_get_contents("$root/$ledger");
+        $this->assertSame(1, substr_count($ledgerSource, $declaration));
+        $this->assertDoesNotMatchRegularExpression('/LegalBuildStage|legal-build-stage/i',
+            str_replace($declaration, '', $ledgerSource));
+        $loading = static fn (string $source): array => array_values(array_map(
+            static fn (\PhpToken $token): string => (string) $token->getTokenName(),
+            array_filter(\PhpToken::tokenize($source), static fn (\PhpToken $token): bool => $token->is(
+                [T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE, T_EVAL])),
+        ));
+        $this->assertSame(['T_REQUIRE_ONCE'], $loading((string) file_get_contents("$root/" . self::COMPONENT)),
+            'control: the token scan sees the component\'s one include');
+        $this->assertSame([], $loading($ledgerSource));
 
         // The NOT_ACTIVE protection, the manifest and the application are as before.
         $this->assertSame(1, substr_count($builderCode, 'assert_legal_archive_not_active($sha);'));

@@ -742,6 +742,7 @@ class LegalRegistryTest extends TestCase
             'scripts/release/legal-package-check.php',
             'scripts/release/legal-history-check.php',
             'scripts/release/verify-legal-candidate.php',
+            'scripts/release/legal-ledger-check.php',
         ];
         $found = [];
         foreach (['app', 'routes', 'resources/views', 'config', 'bootstrap', 'database', 'scripts'] as $directory) {
