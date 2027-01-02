@@ -344,3 +344,21 @@ Trusted pin provenance, trusted time, the baseline inputs, runtime wiring, prepa
 | Legal approval, coordinated activation (T13), deployment | Not covered by the Gate 1–5 designs (Gates 8–10) | **Open, not authorized** |
 
 Legal preparation may proceed separately and in parallel. The owner requires ChatGPT-assisted legal research and drafting, with actual company approval of the exact documents; no legal approval or guarantee is claimed. S1 and S1-B stay **OPEN**; `legal_archive=NOT_ACTIVE`; R-LG1–R-LG5, DR-08, the unresolved DR-09 requirements and ORG-RKN-01 stay **OPEN**; B1c, B2-P, B2-A and S2–S9 are not authorized; BK-4A stays paused; production **NOT DEPLOYED / NO-GO**.
+
+## 16. Update 2027-01-02 — ledger and trusted-time preparation; prerequisites still open
+
+**Documentation only.** §8–§15 are kept as written at the time. Evidence: [ledger/time preparation closure](NOV-PUBLIC-LEGAL-01-s1b-ledger-time-prep-closure-2027-01-02.md) (`c84e66d5`).
+
+**A tool that checks copies is not a ledger, and a procedure is not an observation.** The slice delivers an offline verifier, its tests and a [runbook](NOV-PUBLIC-LEGAL-01-s1b-ledger-time-runbook.md). Nothing is connected to the builder or any runtime.
+
+| Prerequisite or design input | State after this preparation |
+|---|---|
+| Publication ledger and registry pin provenance (Gate 1; T01, T05) | Verification mechanism **prepared**, synthetic data only. **Open**: no operational ledger, no custody, no demonstrated write denial or backup restore, no first real pin |
+| Trusted time and publication-day procedure (Gate 2) | Observation check and procedure **prepared**. **Open**: no actual observation; source authenticity and device independence not established |
+| Mandatory active package validation (T10) | Unchanged: operationally **incomplete** |
+| PREPARED baseline producer and verifier inputs (Gate 3) | Design accepted; **not implemented** |
+| Runtime wiring and runtime trust inputs (Gate 4) | Design accepted; **not implemented** |
+| Synthetic rehearsal (T12; Gates 5–7) | Gate 5 design accepted; no mechanism; execution not authorized |
+| Legal approval, coordinated activation (T13), deployment (Gates 8–10) | **Open, not authorized** |
+
+After the documentation commit, push and a verified Project Sources refresh, the next legal work is a separate, limited **read-only** planning and authorization review for the Gate 3 PREPARED baseline producer; nothing further is authorized here. S1 and S1-B stay **OPEN**; `legal_archive=NOT_ACTIVE`; R-LG1–R-LG5, DR-08, the unresolved DR-09 requirements and ORG-RKN-01 stay **OPEN**; B1c, B2-P, B2-A and S2–S9 are not authorized; BK-4A stays paused; production **NOT DEPLOYED / NO-GO**.

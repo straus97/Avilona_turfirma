@@ -285,3 +285,17 @@ The owner approved (`OWNER_APPROVED`) the consolidated designs of `S1B-LEDGER-PL
 | DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
 
 T01 and T05 stay operationally open; T10 is not operationally complete. Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
+
+## 18. Update 2027-01-02 — S1-B ledger and trusted-time preparation closure
+
+Documentation only. Earlier rows and updates are not rewritten and no ID changes. The preparation for Gates 1 and 2 is implemented and pushed at `c84e66d5`, independently accepted (`REVIEWER_REPORTED`). Record: [ledger/time preparation closure](NOV-PUBLIC-LEGAL-01-s1b-ledger-time-prep-closure-2027-01-02.md).
+
+The owner approved (`OWNER_APPROVED`) technical decisions D1–D9 ([closure §3.1](NOV-PUBLIC-LEGAL-01-s1b-ledger-time-prep-closure-2027-01-02.md)), the nine-file application scope and option A for the boundary test ([closure §5.2](NOV-PUBLIC-LEGAL-01-s1b-ledger-time-prep-closure-2027-01-02.md)). These are technical decisions: they are **not** DR items and they resolve none. D1–D9 are numbered separately from DR-01…DR-18, from B1b-R D1–D10 and from the Gate 4 D1–D10.
+
+| ID | Clarification | Status |
+|---|---|---|
+| DR-08 | The ledger check defines how approvals, decisions, pins and publications would be recorded and checked. No real record exists, and no approval authority, approved revision, approval reference, effective date, retention term or master-document handling rule for legal purposes is established | **OPEN** |
+| DR-09 | No new evidence about earlier acceptances. Historical acceptance reconstruction is not addressed | **Unresolved requirements OPEN** |
+| DR-11 / DR-17 | Not addressed; ORG-RKN-01 is unchanged by this record | **OPEN** |
+
+T01 and T05 have a prepared verification mechanism and procedure and **stay operationally open**; T10 stays operationally incomplete. Retention decisions are not affected. B1c, B2-P and S2–S9 are not authorized; B2-A stays **PROPOSED, not authorized**. Production **NOT DEPLOYED / NO-GO**.
